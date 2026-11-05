@@ -46,6 +46,7 @@ vim.schedule(function()
   require "mappings"
 end)
 
+---@diagnostic disable-next-line: duplicate-set-field
 vim.ui.select = function(...)
   -- Load Telescope and ui-select extension
   require("lazy").load { plugins = { "telescope.nvim" } }

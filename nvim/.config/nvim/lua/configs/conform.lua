@@ -5,8 +5,9 @@ local options = {
     html = { "prettier" },
     vue = { "prettier" },
     typescript = { "prettier" },
+    yaml = { "prettier" },
     cpp = { "clang-format" },
-    python = { "black" },
+    python = { "ruff_format" },
     nix = { "nixfmt" },
   },
 }

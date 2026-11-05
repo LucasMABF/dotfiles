@@ -29,9 +29,15 @@
   color: #E06C75;
 }
 
+/* Background is drawn on the inner box instead of the window itself:
+   rounding the window directly caused flickering black edges */
 window#waybar {
-  background: #0C1117;
+  background: transparent;
   color: #E2E2E2;
+}
+
+window#waybar > box {
+  background: #0C1117;
   border-radius: 12px;
 }
 

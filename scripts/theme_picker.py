@@ -1,10 +1,10 @@
 # picks theme
 
-from pathlib import Path
-import subprocess
 import glob
-import sys
 import os
+import subprocess
+import sys
+from pathlib import Path
 
 if len(sys.argv) > 1:
     theme = sys.argv[1]
@@ -38,7 +38,7 @@ for config in configs:
         if file.is_file():
             stow_location = Path.home() / file.relative_to(path)
             stow_location.parent.mkdir(parents=True, exist_ok=True)
-            subprocess.run(["ln", "-sfn", file, stow_location])
+            subprocess.run(["ln", "-sfn", file, stow_location], check=True)
 
 
 try:
@@ -53,20 +53,24 @@ try:
             str(Path.home() / "dotfiles/wallpapers" / f"{wallpaper}"),
         ],
         stdout=subprocess.DEVNULL,
+        check=True,
     )
-except FileNotFoundError:
-    print("awww command not found. Wallpaper not updated.")
+except (FileNotFoundError, subprocess.CalledProcessError) as e:
+    print(f"Wallpaper not updated: {e}")
 
 try:
-    subprocess.run(["pkill", "waybar"], stdout=subprocess.DEVNULL)
-    subprocess.Popen(["waybar"], stdout=subprocess.DEVNULL, env=os.environ)
-except FileNotFoundError:
-    print("waybar command not found. Waybar not updated.")
+    subprocess.run(
+        ["systemctl", "--user", "restart", "waybar"],
+        stdout=subprocess.DEVNULL,
+        check=True,
+    )
+except (FileNotFoundError, subprocess.CalledProcessError) as e:
+    print(f"Waybar not updated: {e}")
 
 try:
-    subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL)
-except FileNotFoundError:
-    print("hyprctl reload command not found. Hyprland not updated.")
+    subprocess.run(["hyprctl", "reload"], stdout=subprocess.DEVNULL, check=True)
+except (FileNotFoundError, subprocess.CalledProcessError) as e:
+    print(f"Hyprland not updated: {e}")
 
 try:
     env_file = Path.home() / ".config/uwsm/env-theme"
@@ -80,32 +84,41 @@ try:
     subprocess.run(
         ["hyprctl", "setcursor", cursor_settings[0], cursor_settings[1]],
         stdout=subprocess.DEVNULL,
+        check=True,
     )
-except FileNotFoundError:
-    print("hyprctl setcursor command not found. Cursor not updated.")
+except (FileNotFoundError, subprocess.CalledProcessError) as e:
+    print(f"Cursor not updated: {e}")
 
 try:
-    subprocess.run(["nwg-look", "-a", "-x"], stdout=subprocess.DEVNULL)
-    subprocess.run(["pkill", "nautilus"], stdout=subprocess.DEVNULL)
-except FileNotFoundError:
-    print("nwg-look command not found. GTK not updated.")
+    subprocess.run(["nwg-look", "-a", "-x"], stdout=subprocess.DEVNULL, check=True)
+    subprocess.run(["pkill", "nautilus"], stdout=subprocess.DEVNULL, check=False)
+except (FileNotFoundError, subprocess.CalledProcessError) as e:
+    print(f"GTK not updated: {e}")
 
 try:
-    subprocess.run(["pkill", "swaync"], stdout=subprocess.DEVNULL)
-    subprocess.Popen(["swaync"], stdout=subprocess.DEVNULL)
-except FileNotFoundError:
-    print("swaync command not found. Swaync not updated.")
+    subprocess.run(
+        ["systemctl", "--user", "restart", "swaync"],
+        stdout=subprocess.DEVNULL,
+        check=True,
+    )
+except (FileNotFoundError, subprocess.CalledProcessError) as e:
+    print(f"Swaync not updated: {e}")
 
 try:
     spotify_running = (
-        subprocess.run(["pgrep", "-x", "spotify"], capture_output=True).returncode == 0
+        subprocess.run(
+            ["pgrep", "-x", "spotify"], capture_output=True, check=False
+        ).returncode
+        == 0
     )
     if spotify_running:
-        subprocess.run(["spicetify", "apply"], stdout=subprocess.DEVNULL)
+        subprocess.run(["spicetify", "apply"], stdout=subprocess.DEVNULL, check=True)
     else:
-        subprocess.run(["spicetify", "apply", "-n"], stdout=subprocess.DEVNULL)
-except FileNotFoundError:
-    print("spicetify command not found. Spotify not updated.")
+        subprocess.run(
+            ["spicetify", "apply", "-n"], stdout=subprocess.DEVNULL, check=True
+        )
+except (FileNotFoundError, subprocess.CalledProcessError) as e:
+    print(f"Spotify not updated: {e}")
 
 runtime_dir = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
 sockets = (
@@ -124,6 +137,7 @@ for socket in sockets:
                 '<CMD>lua package.loaded["nvconfig"] = nil; package.loaded["chadrc"] = nil; require("base46").load_all_highlights()<CR> ',
             ],
             timeout=3,
+            check=False,
         )
         print(socket)
     except (FileNotFoundError, subprocess.TimeoutExpired):
@@ -138,9 +152,10 @@ try:
             'lua require("base46").load_all_highlights()',
             "-c",
             "qa",
-        ]
+        ],
+        check=True,
     )
-except FileNotFoundError:
-    print("nvim command not found. Neovim not updated.")
+except (FileNotFoundError, subprocess.CalledProcessError) as e:
+    print(f"Neovim not updated: {e}")
 
-subprocess.run(["pkill", "-USR1", "kitty"])
+subprocess.run(["pkill", "-USR1", "kitty"], check=False)

@@ -37,10 +37,11 @@ local servers = {
   "eslint",
   "tailwindcss",
   "clangd",
-  "pyright",
+  "ruff",
   "vtsls",
   "jsonls",
   "nixd",
+  "hls"
 } -- rust set up separetely
 vim.lsp.enable(servers)
 

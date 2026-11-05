@@ -75,6 +75,9 @@ export EDITOR="nvim"
 export SUDO_EDITOR="nvim"
 export PAGER="less -F -X"
 
+export GEM_HOME="$(ruby -e 'puts Gem.user_dir')"
+path+=("$GEM_HOME/bin/")
+
 HISTFILE=~/.histfile
 HISTSIZE=1000
 SAVEHIST=1000
@@ -92,3 +95,5 @@ export NVM_DIR="$HOME/.config/nvm"
 [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
 eval "$(zoxide init zsh --cmd cd)"
+
+[ -f "/home/lucas/.ghcup/env" ] && . "/home/lucas/.ghcup/env" # ghcup-env
