@@ -11,6 +11,9 @@ import "services"
 import "components"
 
 ShellRoot {
+    // Instantiate the activity collector at startup (singletons are lazy); it runs
+    // independently of the Activity view and only when tracking is enabled.
+    readonly property bool activityCollectorRunning: ActivityService.trackingEnabled
     id: root
 
     // Initialize singletons eagerly so NotificationServer, PipeWire trackers & catalogs register immediately
@@ -155,6 +158,24 @@ ShellRoot {
                 ethernet: S.ethernetConnected
             });
         }
+    }
+
+    IpcHandler {
+        target: "activity"
+        function status(): string {
+            return JSON.stringify({
+                tracking: ActivityService.trackingEnabled,
+                active: ActivityService.active,
+                idle: ActivityService.idle,
+                locked: ActivityService.locked,
+                app: ActivityService.currentApp,
+                pending: ActivityService.pending.length
+            });
+        }
+        function pause(): string { ActivityService.setTracking(false); return "paused"; }
+        function resume(): string { ActivityService.setTracking(true); return "tracking"; }
+        function flush(): string { ActivityService.tick(true); return "flushed"; }
+        function clear(): string { ActivityService.clearHistory(); return "cleared"; }
     }
 
     IpcHandler {

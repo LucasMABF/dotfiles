@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""
+dynamite-activity — local storage + queries for the Dynamite activity analyzer.
+
+Privacy: only an application id (Wayland app_id / window class) and a duration are stored.
+No window titles, no URLs, no file names. Data lives in
+$XDG_DATA_HOME/dynamite/activity.sqlite3 and never leaves the machine.
+
+Commands
+  record [JSON]     add segments {"app": str, "start": epoch_s, "end": epoch_s}: a JSON array
+                    argument, or JSON lines on stdin; split by local hour (DST / rollover safe)
+  query [--day D]   JSON summary for day D (YYYY-MM-DD, default today, local time)
+  clear             delete all history
+  info              schema version, row count, first/last day
+
+Schema (PRAGMA user_version = 1)
+  usage(day TEXT, hour INTEGER, app TEXT, seconds REAL, PRIMARY KEY(day, hour, app))
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import sqlite3
+import sys
+from pathlib import Path
+from typing import Any, Iterable
+
+SCHEMA_VERSION = 1
+DB_PATH = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "dynamite" / "activity.sqlite3"
+MAX_SEGMENT_S = 6 * 3600        # a single focus segment longer than this is treated as bogus
+MAX_APP_LEN = 128
+TOP_APPS_DETAIL = 15
+
+
+# ── pure helpers (unit-tested) ──────────────────────────────────────────────
+
+def clean_app(app: Any) -> str:
+    s = str(app or "").strip()
+    # app ids are identifiers; drop anything that looks like free text to stay title-free
+    s = "".join(ch for ch in s if ch.isprintable())[:MAX_APP_LEN]
+    return s
+
+
+def split_by_hour(start: float, end: float, tz: dt.tzinfo | None = None) -> list[tuple[str, int, float]]:
+    """Split [start, end) (epoch seconds) into (local day, local hour, seconds) buckets.
+
+    Boundaries are computed on the absolute timeline (UTC) and labelled in local time, so a
+    DST change never creates or loses seconds; the repeated autumn hour simply accumulates
+    into the same (day, hour) bucket.
+    """
+    out: list[tuple[str, int, float]] = []
+    if not (end > start):
+        return out
+    t = start
+    while t < end:
+        local = dt.datetime.fromtimestamp(t, tz=tz) if tz else dt.datetime.fromtimestamp(t).astimezone()
+        hour_start = local.replace(minute=0, second=0, microsecond=0)
+        next_boundary = (hour_start + dt.timedelta(hours=1)).timestamp()
+        # the wall-clock "+1h" may land on a non-existent / ambiguous time at DST: guard progress
+        if next_boundary <= t:
+            next_boundary = t + 3600 - (t % 3600)
+        seg_end = min(end, next_boundary)
+        out.append((local.strftime("%Y-%m-%d"), local.hour, seg_end - t))
+        t = seg_end
+    merged: dict[tuple[str, int], float] = {}
+    for d, h, s in out:
+        merged[(d, h)] = merged.get((d, h), 0.0) + s
+    return [(d, h, s) for (d, h), s in merged.items()]
+
+
+def valid_segment(seg: dict[str, Any], now: float) -> tuple[str, float, float] | None:
+    try:
+        app = clean_app(seg.get("app"))
+        start, end = float(seg["start"]), float(seg["end"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not app or end <= start:
+        return None
+    if end > now + 120:              # clock in the future: clamp
+        end = now
+    if end - start > MAX_SEGMENT_S:
+        return None
+    if end <= start:
+        return None
+    return app, start, end
+
+
+# ── storage ─────────────────────────────────────────────────────────────────
+
+def connect(path: Path = DB_PATH) -> sqlite3.Connection:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(path), timeout=5)
+    con.execute("PRAGMA journal_mode=WAL")
+    migrate(con)
+    return con
+
+
+def migrate(con: sqlite3.Connection) -> None:
+    ver = con.execute("PRAGMA user_version").fetchone()[0]
+    if ver > SCHEMA_VERSION:
+        raise RuntimeError(f"database schema v{ver} is newer than this tool (v{SCHEMA_VERSION})")
+    if ver < 1:
+        con.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS usage (
+                day     TEXT    NOT NULL,
+                hour    INTEGER NOT NULL CHECK (hour BETWEEN 0 AND 23),
+                app     TEXT    NOT NULL,
+                seconds REAL    NOT NULL CHECK (seconds >= 0),
+                PRIMARY KEY (day, hour, app)
+            );
+            CREATE INDEX IF NOT EXISTS usage_day ON usage(day);
+            PRAGMA user_version = 1;
+            """
+        )
+    # future: if ver < 2: ...
+    con.commit()
+
+
+def record(con: sqlite3.Connection, segments: Iterable[dict[str, Any]], now: float) -> int:
+    rows = 0
+    with con:
+        for seg in segments:
+            v = valid_segment(seg, now)
+            if not v:
+                continue
+            app, start, end = v
+            for day, hour, secs in split_by_hour(start, end):
+                con.execute(
+                    "INSERT INTO usage(day, hour, app, seconds) VALUES (?,?,?,?) "
+                    "ON CONFLICT(day, hour, app) DO UPDATE SET seconds = seconds + excluded.seconds",
+                    (day, hour, app, secs),
+                )
+                rows += 1
+    return rows
+
+
+def summary(con: sqlite3.Connection, day: str) -> dict[str, Any]:
+    d0 = dt.date.fromisoformat(day)
+    prev = (d0 - dt.timedelta(days=1)).isoformat()
+    week_days = [(d0 - dt.timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+
+    def total(d: str) -> float:
+        r = con.execute("SELECT COALESCE(SUM(seconds),0) FROM usage WHERE day=?", (d,)).fetchone()
+        return float(r[0])
+
+    apps = [
+        {"app": a, "seconds": round(s, 1)}
+        for a, s in con.execute(
+            "SELECT app, SUM(seconds) s FROM usage WHERE day=? GROUP BY app ORDER BY s DESC", (day,)
+        )
+    ]
+    hours = [0.0] * 24
+    for h, s in con.execute("SELECT hour, SUM(seconds) FROM usage WHERE day=? GROUP BY hour", (day,)):
+        hours[int(h)] = round(float(s), 1)
+
+    week = []
+    for d in week_days:
+        week.append({"day": d, "seconds": round(total(d), 1)})
+
+    top = [a["app"] for a in apps[:TOP_APPS_DETAIL]]
+    app_hours: dict[str, list[float]] = {a: [0.0] * 24 for a in top}
+    app_week: dict[str, list[float]] = {a: [0.0] * 7 for a in top}
+    if top:
+        qs = ",".join("?" * len(top))
+        for a, h, s in con.execute(
+            f"SELECT app, hour, seconds FROM usage WHERE day=? AND app IN ({qs})", (day, *top)
+        ):
+            app_hours[a][int(h)] = round(float(s), 1)
+        wq = ",".join("?" * len(week_days))
+        for a, d, s in con.execute(
+            f"SELECT app, day, SUM(seconds) FROM usage WHERE app IN ({qs}) AND day IN ({wq}) GROUP BY app, day",
+            (*top, *week_days),
+        ):
+            app_week[a][week_days.index(d)] = round(float(s), 1)
+
+    return {
+        "day": day,
+        "total": round(total(day), 1),
+        "prevTotal": round(total(prev), 1),
+        "apps": apps,
+        "hours": hours,
+        "week": week,
+        "appHours": app_hours,
+        "appWeek": app_week,
+    }
+
+
+def main(argv: list[str]) -> int:
+    if not argv:
+        print(__doc__, file=sys.stderr)
+        return 1
+    cmd = argv[0]
+    con = connect()
+    now = dt.datetime.now().timestamp()
+    if cmd == "record":
+        segs = []
+        if len(argv) > 1:                      # record '<json array>' (used by the shell)
+            try:
+                data = json.loads(argv[1])
+                segs = data if isinstance(data, list) else []
+            except ValueError:
+                segs = []
+            print(json.dumps({"ok": True, "rows": record(con, segs, now)}))
+            return 0
+        for line in sys.stdin:
+            line = line.strip()
+            if line:
+                try:
+                    segs.append(json.loads(line))
+                except ValueError:
+                    pass
+        print(json.dumps({"ok": True, "rows": record(con, segs, now)}))
+        return 0
+    if cmd == "query":
+        day = dt.date.today().isoformat()
+        if "--day" in argv:
+            i = argv.index("--day")
+            if i + 1 < len(argv):
+                try:
+                    day = dt.date.fromisoformat(argv[i + 1]).isoformat()
+                except ValueError:
+                    print(json.dumps({"error": "invalid day"}))
+                    return 1
+        out = summary(con, day)
+        out["today"] = dt.date.today().isoformat()
+        print(json.dumps(out))
+        return 0
+    if cmd == "clear":
+        with con:
+            con.execute("DELETE FROM usage")
+        con.execute("VACUUM")
+        print(json.dumps({"ok": True}))
+        return 0
+    if cmd == "info":
+        r = con.execute("SELECT COUNT(*), MIN(day), MAX(day) FROM usage").fetchone()
+        ver = con.execute("PRAGMA user_version").fetchone()[0]
+        print(json.dumps({"schema": ver, "rows": r[0], "first": r[1], "last": r[2], "path": str(DB_PATH)}))
+        return 0
+    print(f"unknown command: {cmd}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -55,6 +55,9 @@ DEFAULT_STATE: dict[str, Any] = {
     "weatherLocation": "",
     "weatherUnits": "metric",          # "metric" | "imperial"
     "weatherRefreshMin": 30,
+    # Activity analyzer (scripts/dynamite-activity): app id + duration only, local SQLite
+    "activityTracking": True,
+    "activityIdleSec": 120,
 }
 
 
