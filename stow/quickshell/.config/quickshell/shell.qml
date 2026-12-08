@@ -96,6 +96,38 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "media"
+
+        // Toggle the vinyl popover with keyboard focus (Space play/pause, ←/→ prev/next, Esc close)
+        function popup(): string {
+            ShellState.toggleMediaPopupPinned();
+            return ShellState.mediaPopupPinned ? "open" : "closed";
+        }
+        // pref: "music" | "video" | "auto" for the currently shown source
+        function classify(pref: string): string {
+            MediaService.setSourcePreference(pref);
+            return MediaService.sourceKey + ":" + MediaService.sourcePreference;
+        }
+        function cyclePlayer(): string {
+            MediaService.cyclePlayer();
+            return MediaService.playerName;
+        }
+        function status(): string {
+            return JSON.stringify({
+                player: MediaService.playerName,
+                source: MediaService.sourceKey,
+                playing: MediaService.isPlaying,
+                kind: MediaService.classification.kind,
+                reason: MediaService.classification.reason,
+                preference: MediaService.sourcePreference,
+                players: MediaService.playerCount,
+                popupOpen: ShellState.mediaPopupOpen,
+                vinylAngle: Math.round(MediaService.vinylAngle * 10) / 10
+            });
+        }
+    }
+
+    IpcHandler {
         target: "osd"
 
         function showVolume(): string {
@@ -359,7 +391,7 @@ ShellRoot {
 
                 // Only intercept pointer events inside the exact capsule bounds unless an interactive panel is open
                 mask: Region {
-                    item: (ShellState.isInteractiveOpen || ShellState.calendarPopupOpen || ShellState.trayMenuOpen || ShellState.downloadsFanOpen)
+                    item: (ShellState.isInteractiveOpen || ShellState.calendarPopupOpen || ShellState.trayMenuOpen || ShellState.downloadsFanOpen || ShellState.mediaPopupPinned)
                         ? backdropDismissArea
                         : islandWidget
                     Region { item: islandWidget }
@@ -367,6 +399,7 @@ ShellRoot {
                     Region { item: clusterBridge }
                     Region { item: notifBellPill }
                     Region { item: downloadsFanOverlay }
+                    Region { item: vinylPopup.hitItem }
                 }
 
                 // Full-screen fullBackdrop MouseArea handles click-outside dismissal cleanly
@@ -395,7 +428,7 @@ ShellRoot {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: ShellState.downloadsFanOpen ? 62 : 0
-                        enabled: ShellState.isInteractiveOpen || ShellState.calendarPopupOpen || ShellState.trayMenuOpen || ShellState.downloadsFanOpen
+                        enabled: ShellState.isInteractiveOpen || ShellState.calendarPopupOpen || ShellState.trayMenuOpen || ShellState.downloadsFanOpen || ShellState.mediaPopupPinned
                         onClicked: ShellState.closeAll()
                     }
 
@@ -434,7 +467,16 @@ ShellRoot {
                         x: Math.round((fullBackdrop.width - width) / 2.0 - fullBackdrop.bellCenterShift)
                         availWidth: screenScope.modelData.width
                         availHeight: screenScope.modelData.height
-                        focus: ShellState.needsKeyboard && !ShellState.calendarPopupOpen && !ShellState.downloadsFanOpen
+                        focus: ShellState.needsKeyboard && !ShellState.calendarPopupOpen && !ShellState.downloadsFanOpen && !ShellState.mediaPopupPinned
+                    }
+
+                    // Vinyl now-playing popover hanging under the menubar audio module (music only)
+                    VinylPopup {
+                        id: vinylPopup
+                        readonly property point pillPos: topMenuBar.mediaHitItem.mapToItem(topMenuBar, 0, 0)
+                        anchorX: pillPos.x
+                        topY: ThemeService.barHeight + 6
+                        screenWidth: fullBackdrop.width
                     }
 
                     // Calendar popover anchored below the Date module in MacMenuBar

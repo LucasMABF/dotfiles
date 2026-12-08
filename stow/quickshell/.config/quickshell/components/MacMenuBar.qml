@@ -15,6 +15,7 @@ Item {
     readonly property alias leftHitItem: leftCluster
     readonly property alias rightHitItem: rightCluster
     readonly property alias dateHitItem: datePill
+    readonly property alias mediaHitItem: mediaPill
 
     readonly property int wsId: (Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id)
         ? Hyprland.focusedWorkspace.id : 1
@@ -396,6 +397,7 @@ Item {
             }
 
             onActiveChanged: {
+                if (!active) ShellState.mediaPillHovered = false;
                 if (active) {
                     startReveal();
                 } else {
@@ -505,12 +507,23 @@ Item {
                 }
             }
 
+            // Hover feeds the vinyl popover (never starts playback by itself)
+            HoverHandler {
+                onHoveredChanged: ShellState.mediaPillHovered = hovered && mediaPill.active
+            }
+
             MouseArea {
                 id: mediaMouse
                 anchors.fill: parent
                 hoverEnabled: true
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
+                onClicked: function(mouse) {
+                    if (mouse.button === Qt.RightButton) {
+                        // Manual per-source preference: auto → music → video
+                        MediaService.cycleSourcePreference();
+                        return;
+                    }
                     mediaPill.tapCount += 1;
                     mediaTapTimer.restart();
                 }

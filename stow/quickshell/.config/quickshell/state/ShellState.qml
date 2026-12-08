@@ -9,7 +9,9 @@ Singleton {
 
     // Primary Dynamic Island states:
     // "collapsed" | "osd" | "notification" | "preview" | "expanded" | "control" | "launcher" | "calendar" | "settings"
+    // | "home" | "network" | "activity" | "display"
     property string current: "collapsed"
+    property string networkTab: "wifi"      // "wifi" | "bluetooth" (Connectivity panel)
     property string launcherTab: "apps"     // "apps" | "themes" | "wallpapers"
     property string searchQuery: ""
     property bool powerMenuOpen: false
@@ -27,6 +29,61 @@ Singleton {
     property bool dockTouchRevealed: false  // Temporarily reveals AppDock over open windows on bottom-edge short swipe
     property bool downloadsFanOpen: false   // macOS-style left-curving Downloads Fan Stack above the 5th Dock slot
     property bool pointerInside: false
+
+    // ── Vinyl media popover (hover of the menubar audio module) ──
+    // Hover is tracked on two surfaces (menubar pill + popover) and merged with a short close
+    // delay so the pointer can travel from the module to the buttons without closing it.
+    property bool mediaPillHovered: false
+    property bool mediaPopupHovered: false
+    property bool mediaPopupPinned: false    // opened from keyboard / click: stays until Esc / toggle
+    property bool mediaPopupOpen: false
+    readonly property bool mediaPopupWanted: mediaPopupPinned || mediaPillHovered || mediaPopupHovered
+
+    onMediaPopupWantedChanged: {
+        if (mediaPopupWanted) {
+            mediaPopupCloseTimer.stop();
+            if (!mediaPopupOpen) mediaPopupOpenTimer.restart();
+        } else {
+            mediaPopupOpenTimer.stop();
+            mediaPopupCloseTimer.restart();
+        }
+    }
+
+    Timer {
+        id: mediaPopupOpenTimer
+        interval: 140
+        onTriggered: root.mediaPopupOpen = root.mediaPopupWanted
+    }
+    Timer {
+        id: mediaPopupCloseTimer
+        interval: 320
+        onTriggered: if (!root.mediaPopupWanted) root.mediaPopupOpen = false
+    }
+
+    function toggleMediaPopupPinned() {
+        root.mediaPopupPinned = !root.mediaPopupPinned;
+        if (root.mediaPopupPinned) {
+            mediaPopupCloseTimer.stop();
+            root.mediaPopupOpen = true;
+        }
+    }
+
+    function closeMediaPopup() {
+        root.mediaPopupPinned = false;
+        root.mediaPillHovered = false;
+        root.mediaPopupHovered = false;
+        mediaPopupOpenTimer.stop();
+        mediaPopupCloseTimer.stop();
+        root.mediaPopupOpen = false;
+    }
+
+    // ── Wallpaper carousel overlay ──
+    property bool wallpaperPickerOpen: false
+    function openWallpaperPicker() {
+        closeAll();
+        root.wallpaperPickerOpen = true;
+    }
+    function closeWallpaperPicker() { root.wallpaperPickerOpen = false; }
 
     // ── Edge tuck (island hidden inside the top gap between screen edge and windows) ──
     property bool edgeHover: false          // pointer over the invisible sensor strip in the gap
@@ -77,7 +134,11 @@ Singleton {
         || current === "control"
         || current === "launcher"
         || current === "settings"
-    readonly property bool needsKeyboard: isInteractiveOpen || calendarPopupOpen || downloadsFanOpen
+        || current === "home"
+        || current === "network"
+        || current === "activity"
+        || current === "display"
+    readonly property bool needsKeyboard: isInteractiveOpen || calendarPopupOpen || downloadsFanOpen || mediaPopupPinned
 
     // Transient OSD payload (volume / brightness)
     property bool osdVisible: false         // Secondary pill only when interactive panel is already open
@@ -98,7 +159,8 @@ Singleton {
         osdHideTimer.stop();
         root.osdVisible = false;
         if (subTab && subTab.length > 0) {
-            root.launcherTab = subTab;
+            if (target === "network") root.networkTab = subTab;
+            else root.launcherTab = subTab;
         }
         if (target === "launcher") {
             root.searchQuery = "";
@@ -106,6 +168,8 @@ Singleton {
         root.powerMenuOpen = false;
         root.pinnedReveal = false;
         root.calendarPopupOpen = false;
+        root.wallpaperPickerOpen = false;
+        closeMediaPopup();
         root.downloadsFanOpen = false;
         root.overviewOpen = false;
         root.overviewQuery = "";
@@ -209,7 +273,8 @@ Singleton {
     }
 
     function toggleState(target, subTab) {
-        if (root.current === target && (!subTab || root.launcherTab === subTab)) {
+        const tabNow = target === "network" ? root.networkTab : root.launcherTab;
+        if (root.current === target && (!subTab || tabNow === subTab)) {
             closeAll();
         } else {
             openState(target, subTab || "");
@@ -228,6 +293,8 @@ Singleton {
         root.calendarPopupOpen = false;
         root.trayMenuOpen = false;
         root.downloadsFanOpen = false;
+        root.wallpaperPickerOpen = false;
+        closeMediaPopup();
         root.overviewOpen = false;
         root.overviewQuery = "";
         root.dockTouchRevealed = false;
@@ -250,6 +317,14 @@ Singleton {
     }
 
     function handleEscape() {
+        if (root.mediaPopupOpen) {
+            closeMediaPopup();
+            return;
+        }
+        if (root.wallpaperPickerOpen) {
+            closeWallpaperPicker();
+            return;
+        }
         if (root.overviewOpen) {
             if (root.overviewQuery.length > 0) {
                 root.overviewQuery = "";
