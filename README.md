@@ -15,13 +15,15 @@ arch_dotfiles/
 │   ├── quickshell/           # ~/.config/quickshell/ (Dynamite Desktop Shell)
 │   ├── kitty/                # ~/.config/kitty/
 │   ├── rofi/                 # ~/.config/rofi/
+│   ├── rofimoji/             # ~/.config/rofimoji.rc
 │   ├── zsh/                  # ~/.zshrc
 │   ├── fontconfig/           # ~/.config/fontconfig/
 │   ├── xcompose/             # ~/.XCompose + ~/.config/XCompose
 │   ├── fastfetch/            # ~/.config/fastfetch/
 │   ├── nvim/                 # ~/.config/nvim/
 │   ├── user-services/        # ~/.config/systemd/user/
-│   └── scripts/              # ~/.local/bin/ + ~/.local/share/applications/
+│   ├── scripts/              # ~/.local/bin/ + ~/.local/share/applications/
+│   └── cursor/               # ~/.local/share/icons/Bibata-Modern-Ice (XCursor + Hyprcursor)
 ├── scripts/
 │   ├── bootstrap             # Preparação inicial não-destrutiva + Stow + auditoria
 │   ├── stow-apply            # Simulação e aplicação explícita (--no-folding)
