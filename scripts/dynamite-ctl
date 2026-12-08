@@ -33,6 +33,13 @@ STATE_FILE = STATE_DIR / "state.json"
 ACTIVE_THEME_JSON = STATE_DIR / "active-theme.json"
 CURRENT_WALLPAPER_LINK = STATE_DIR / "current_wallpaper"
 THUMBS_DIR = XDG_CACHE / "dynamite" / "thumbs"
+LOCK_WALLPAPER_LINK = STATE_DIR / "lock_wallpaper"     # static frame of the current wallpaper
+LOCK_FRAME_PNG = STATE_DIR / "lock_frame.png"
+LOCK_AVATAR_LINK = STATE_DIR / "lock_avatar"
+NEUTRAL_AVATAR_SVG = DOTFILES / "dynamite" / "assets" / "avatar-neutral.svg"
+NEUTRAL_AVATAR_PNG = STATE_DIR / "avatar-neutral.png"
+ANIMATED_EXTS = {".gif", ".mp4", ".webm", ".mkv", ".mov", ".apng"}
+AVATAR_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 
 DEFAULT_STATE: dict[str, Any] = {
     "activeTheme": "sapphire",
@@ -58,6 +65,8 @@ DEFAULT_STATE: dict[str, Any] = {
     # Activity analyzer (scripts/dynamite-activity): app id + duration only, local SQLite
     "activityTracking": True,
     "activityIdleSec": 120,
+    # Lock screen avatar: "" = ~/.face when present, otherwise a neutral placeholder
+    "lockAvatarPath": "",
 }
 
 
@@ -582,6 +591,10 @@ def apply_wallpaper_file(wall_name: str, remember_for_theme: str | None = None) 
 
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     safe_rel_symlink(wall_path, CURRENT_WALLPAPER_LINK)
+    try:
+        update_lock_assets()       # keep the lock screen in sync with the wallpaper
+    except Exception:
+        pass
 
     state = load_state()
     theme_id = remember_for_theme or state.get("activeTheme", "sapphire")
@@ -615,6 +628,61 @@ def apply_wallpaper_file(wall_name: str, remember_for_theme: str | None = None) 
         )
         return res.returncode == 0
     return True
+
+
+def _point_link(link: Path, target: Path) -> None:
+    tmp = link.with_name(link.name + ".tmp")
+    if tmp.is_symlink() or tmp.exists():
+        tmp.unlink()
+    tmp.symlink_to(target)
+    os.replace(tmp, link)
+
+
+def update_lock_assets() -> dict[str, Any]:
+    """Refresh the files hyprlock.conf points at (hyprlock itself stays the locker):
+    lock_wallpaper → current wallpaper, or its first frame when it is animated (hyprlock
+    shows stills); lock_avatar → lockAvatarPath, ~/.face, or a neutral placeholder."""
+    out: dict[str, Any] = {"wallpaper": "", "avatar": "", "avatarSource": ""}
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+
+    wall = CURRENT_WALLPAPER_LINK.resolve() if CURRENT_WALLPAPER_LINK.exists() else None
+    if wall and wall.is_file():
+        if wall.suffix.lower() in ANIMATED_EXTS and shutil.which("ffmpeg"):
+            res = subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(wall), "-frames:v", "1", str(LOCK_FRAME_PNG)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20,
+            )
+            if res.returncode == 0 and LOCK_FRAME_PNG.is_file():
+                _point_link(LOCK_WALLPAPER_LINK, LOCK_FRAME_PNG)
+                out["wallpaper"] = str(LOCK_FRAME_PNG)
+        else:
+            _point_link(LOCK_WALLPAPER_LINK, wall)
+            out["wallpaper"] = str(wall)
+
+    state = load_state()
+    candidates = []
+    configured = str(state.get("lockAvatarPath") or "").strip()
+    if configured:
+        candidates.append(("setting", Path(os.path.expanduser(configured))))
+    candidates.append(("~/.face", HOME / ".face"))
+    chosen = None
+    for src, p in candidates:
+        try:
+            if p.is_file() and (p.suffix.lower() in AVATAR_EXTS or p.name == ".face"):
+                chosen = (src, p.resolve())
+                break
+        except OSError:
+            continue
+    if chosen is None:
+        if not NEUTRAL_AVATAR_PNG.is_file() and NEUTRAL_AVATAR_SVG.is_file() and shutil.which("rsvg-convert"):
+            subprocess.run(["rsvg-convert", "-w", "256", "-h", "256", "-o", str(NEUTRAL_AVATAR_PNG), str(NEUTRAL_AVATAR_SVG)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if NEUTRAL_AVATAR_PNG.is_file():
+            chosen = ("neutral", NEUTRAL_AVATAR_PNG)
+    if chosen:
+        _point_link(LOCK_AVATAR_LINK, chosen[1])
+        out["avatar"], out["avatarSource"] = str(chosen[1]), chosen[0]
+    return out
 
 
 def _asset_exists(name: str, subdirs: tuple[Path, ...]) -> bool:
@@ -1405,6 +1473,8 @@ def main(argv: list[str]) -> int:
             else:
                 state[key] = raw_val
             save_state(state)
+            if key == "lockAvatarPath":
+                update_lock_assets()
             notify_qs_ipc("shell", "refreshState")
             print(json.dumps(state))
             return 0
@@ -1458,6 +1528,11 @@ def main(argv: list[str]) -> int:
             res = subprocess.run(["nmcli", "dev", "wifi", "connect", ssid], capture_output=True, text=True)
             print(json.dumps({"ok": res.returncode == 0, "message": res.stdout.strip() or res.stderr.strip()}))
             return 0 if res.returncode == 0 else 1
+
+    if cmd == "lock":
+        if sub in ("refresh", ""):
+            print(json.dumps(update_lock_assets()))
+            return 0
 
     if cmd == "notify" and len(argv) > 2:
         helper = DOTFILES / "scripts" / "notify-send"

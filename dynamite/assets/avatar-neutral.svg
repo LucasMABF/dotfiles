@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Neutral lock-screen avatar (Dynamite). Original artwork, no person depicted. -->
+  <rect width="256" height="256" fill="#3b4252"/>
+  <circle cx="128" cy="100" r="44" fill="#d8dee9" fill-opacity="0.85"/>
+  <path d="M40 236c8-52 46-82 88-82s80 30 88 82z" fill="#d8dee9" fill-opacity="0.85"/>
+</svg>
