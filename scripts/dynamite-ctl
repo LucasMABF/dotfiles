@@ -50,6 +50,11 @@ DEFAULT_STATE: dict[str, Any] = {
     "pacmanSoundVolume": 0.45,
     "previousTheme": "nord",
     "lastWallpaperByTheme": {},
+    # Home module weather (scripts/dynamite-weather). "" = no location (nothing is fetched).
+    # Accepts a place name ("Lisboa", "Lisboa, PT", "Springfield, Illinois") or "lat,lon".
+    "weatherLocation": "",
+    "weatherUnits": "metric",          # "metric" | "imperial"
+    "weatherRefreshMin": 30,
 }
 
 

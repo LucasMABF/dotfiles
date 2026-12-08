@@ -24,6 +24,7 @@ Singleton {
     readonly property string chevronUp: g(0xF0143)
     readonly property string settings: g(0xF0493)
     readonly property string home: g(0xF02DC)
+    readonly property string dashboard: g(0xF056E)
     readonly property string apps: g(0xF003B)
     readonly property string palette: g(0xF03D8)
     readonly property string wallpaper: g(0xF0E09)

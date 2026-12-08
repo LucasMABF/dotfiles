@@ -11,6 +11,14 @@ Singleton {
     readonly property string homeDir: Quickshell.env("HOME") || "/tmp"
     readonly property string ctlPath: homeDir + "/dotfiles/scripts/dynamite-ctl"
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (homeDir + "/.local/state")) + "/dynamite"
+    readonly property string scriptsDir: homeDir + "/dotfiles/scripts"
+
+    // Raw state.json (all keys, incl. the ones only newer modules read: weather*, activity*, …)
+    property var settings: ({})
+    function setting(key, fallback) {
+        const v = root.settings ? root.settings[key] : undefined;
+        return (v === undefined || v === null) ? fallback : v;
+    }
 
     // Theme metadata
     property string themeId: "sapphire"
@@ -157,6 +165,7 @@ Singleton {
         if (!rawText || rawText.trim().length === 0) return;
         try {
             const s = JSON.parse(rawText);
+            root.settings = s;
             root.islandMode = "floating";
             if (s.bounce !== undefined) root.bounce = Number(s.bounce);
             if (s.reducedMotion !== undefined) root.reducedMotion = Boolean(s.reducedMotion);
@@ -188,6 +197,10 @@ Singleton {
         else if (key === "hideOnFullscreen") root.hideOnFullscreen = Boolean(value);
         else if (key === "reserveSpace") root.reserveSpace = Boolean(value);
         else if (key === "dnd") root.dnd = Boolean(value);
+
+        const copy = Object.assign({}, root.settings);
+        copy[key] = value;
+        root.settings = copy;
 
         Quickshell.execDetached([root.ctlPath, "settings", "set", String(key), String(value)]);
     }

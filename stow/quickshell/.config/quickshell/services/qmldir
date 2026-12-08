@@ -7,3 +7,4 @@ singleton NotificationService 1.0 NotificationService.qml
 singleton CatalogService 1.0 CatalogService.qml
 singleton CavaService 1.0 CavaService.qml
 singleton DownloadsService 1.0 DownloadsService.qml
+singleton WeatherService 1.0 WeatherService.qml

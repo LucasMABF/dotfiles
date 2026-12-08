@@ -37,6 +37,7 @@ FocusScope {
         if (st === "notification") return Math.min(maxW, 404);
         if (st === "preview")      return Math.min(maxW, 356);
         if (st === "expanded")     return Math.min(maxW, 472);
+        if (st === "home")         return Math.min(maxW, 700);
         if (st === "control")      return Math.min(maxW, 452);
         if (st === "launcher")     return Math.min(maxW, 564);
         if (st === "settings")     return Math.min(maxW, 468);
@@ -54,6 +55,7 @@ FocusScope {
         }
         if (st === "preview")      return 82;
         if (st === "expanded")     return Math.min(maxH, Math.ceil(expandedView.contentHeight) + 64);
+        if (st === "home")         return Math.min(maxH, Math.ceil(homeView.contentHeight) + 64);
         // Control Center hugs its content: header (42) + body margins (4 top, 14 bottom) + 16 breathing room
         if (st === "control")      return Math.min(maxH, Math.ceil(controlView.contentHeight) + 76);
         if (st === "launcher")     return Math.min(maxH, 476);
@@ -638,7 +640,8 @@ FocusScope {
 
                 Repeater {
                     model: [
-                        { icon: "󰋜", st: "expanded", tab: "",           tip: "Home" },
+                        { icon: Icons.home,      st: "home",     tab: "",           tip: "Home" },
+                        { icon: Icons.dashboard, st: "expanded", tab: "",           tip: "Dashboard" },
                         { icon: "󰍉", st: "launcher", tab: "apps",       tip: "Apps" },
                         { icon: "󰏘", st: "launcher", tab: "themes",     tip: "Themes" },
                         { icon: "󰸉", st: "launcher", tab: "wallpapers", tip: "Wallpapers" },
@@ -817,6 +820,12 @@ FocusScope {
             anchors.topMargin: 4
 
             Behavior on opacity { NumberAnimation { duration: ThemeService.animFast } }
+
+            HomeView {
+                id: homeView
+                anchors.fill: parent
+                visible: ShellState.current === "home"
+            }
 
             ExpandedView {
                 id: expandedView

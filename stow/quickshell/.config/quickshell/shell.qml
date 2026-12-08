@@ -39,6 +39,10 @@ ShellRoot {
             ShellState.toggleState("expanded", "");
             return ShellState.current;
         }
+        function home(): string {
+            ShellState.toggleState("home", "");
+            return ShellState.current;
+        }
         function clearNotifications(): string {
             NotificationService.clearHistory();
             return "cleared";
@@ -123,6 +127,23 @@ ShellRoot {
                 players: MediaService.playerCount,
                 popupOpen: ShellState.mediaPopupOpen,
                 vinylAngle: Math.round(MediaService.vinylAngle * 10) / 10
+            });
+        }
+    }
+
+    IpcHandler {
+        target: "weather"
+        function refresh(): string {
+            WeatherService.refresh(true);
+            return "refreshing";
+        }
+        function status(): string {
+            return JSON.stringify({
+                status: WeatherService.status,
+                error: WeatherService.error,
+                location: WeatherService.placeName,
+                stale: WeatherService.isStale,
+                loading: WeatherService.loading
             });
         }
     }

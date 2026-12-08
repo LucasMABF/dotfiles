@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""
+dynamite-weather — weather backend for the Dynamite "Home" island module.
+
+Data source: Open-Meteo (https://open-meteo.com, no API key). Only the location the
+user configured is sent (state.json → "weatherLocation"); there is no IP geolocation.
+
+Output: one JSON object on stdout, always. Fields:
+  state   "ok" | "stale" | "error" | "nolocation"
+  error   human-readable reason when the last fetch failed
+  fetchedAt  unix seconds of the data shown (cached data keeps its original time)
+  location   {name, latitude, longitude, timezone}
+  units      {temperature, wind, precipitation}
+  current    {temperature, feelsLike, humidity, windSpeed, windDirection, code, isDay, precipChance}
+  hourly     [{time, temperature, code, isDay, precipChance}]   next 24 h
+  daily      [{date, min, max, code, precipChance}]             7 days
+
+Nothing is invented: a missing field from the API stays null.
+
+Usage:
+  dynamite-weather            cached data if fresh, otherwise fetch (falls back to cache → "stale")
+  dynamite-weather --refresh  force a fetch
+  dynamite-weather --cached   never touch the network
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+HOME = Path.home()
+STATE_FILE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "dynamite" / "state.json"
+CACHE_FILE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "dynamite" / "weather.json"
+
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search"
+USER_AGENT = "dynamite-shell-weather/1.0"
+HTTP_TIMEOUT = 8
+
+DEFAULTS = {"weatherLocation": "", "weatherUnits": "metric", "weatherRefreshMin": 30}
+
+
+# ── pure helpers (unit-tested) ──────────────────────────────────────────────
+
+def parse_location(raw: str) -> dict[str, Any] | None:
+    """'lat,lon' → coords dict; a name → {'query': name}; empty → None."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    parts = [p.strip() for p in raw.split(",")]
+    if len(parts) == 2:
+        try:
+            lat, lon = float(parts[0]), float(parts[1])
+            if -90 <= lat <= 90 and -180 <= lon <= 180:
+                return {"latitude": lat, "longitude": lon, "name": f"{lat:.3f}, {lon:.3f}"}
+        except ValueError:
+            pass
+    return {"query": raw}
+
+
+def unit_params(units: str) -> dict[str, str]:
+    if units == "imperial":
+        return {"temperature_unit": "fahrenheit", "wind_speed_unit": "mph", "precipitation_unit": "inch"}
+    return {"temperature_unit": "celsius", "wind_speed_unit": "kmh", "precipitation_unit": "mm"}
+
+
+def is_fresh(cache: dict[str, Any] | None, cfg_key: str, refresh_min: int, now: float) -> bool:
+    if not cache or cache.get("configKey") != cfg_key:
+        return False
+    return (now - float(cache.get("fetchedAt", 0))) < max(5, refresh_min) * 60
+
+
+def _at(seq: Any, i: int) -> Any:
+    return seq[i] if isinstance(seq, list) and 0 <= i < len(seq) else None
+
+
+def normalize(api: dict[str, Any], location: dict[str, Any], units: str, now: float) -> dict[str, Any]:
+    """Convert an Open-Meteo forecast response into the compact shape the UI uses."""
+    cur = api.get("current") or {}
+    hourly = api.get("hourly") or {}
+    daily = api.get("daily") or {}
+    au = api.get("current_units") or {}
+
+    h_times = hourly.get("time") or []
+    # first hourly slot at/after the current hour (times are local ISO strings, sortable)
+    cur_time = str(cur.get("time") or "")
+    cur_hour = cur_time[:13]
+    start = 0
+    for i, t in enumerate(h_times):
+        if str(t)[:13] >= cur_hour:
+            start = i
+            break
+
+    hours = []
+    for i in range(start, min(start + 24, len(h_times))):
+        hours.append({
+            "time": h_times[i],
+            "temperature": _at(hourly.get("temperature_2m"), i),
+            "code": _at(hourly.get("weather_code"), i),
+            "isDay": _at(hourly.get("is_day"), i),
+            "precipChance": _at(hourly.get("precipitation_probability"), i),
+        })
+
+    days = []
+    for i, d in enumerate(daily.get("time") or []):
+        days.append({
+            "date": d,
+            "min": _at(daily.get("temperature_2m_min"), i),
+            "max": _at(daily.get("temperature_2m_max"), i),
+            "code": _at(daily.get("weather_code"), i),
+            "precipChance": _at(daily.get("precipitation_probability_max"), i),
+        })
+
+    return {
+        "state": "ok",
+        "error": "",
+        "fetchedAt": int(now),
+        "location": {
+            "name": location.get("name", ""),
+            "latitude": location.get("latitude"),
+            "longitude": location.get("longitude"),
+            "timezone": api.get("timezone", ""),
+        },
+        "units": {
+            "temperature": au.get("temperature_2m", "°F" if units == "imperial" else "°C"),
+            "wind": au.get("wind_speed_10m", "mph" if units == "imperial" else "km/h"),
+            "precipitation": "%",
+        },
+        "current": {
+            "time": cur.get("time"),
+            "temperature": cur.get("temperature_2m"),
+            "feelsLike": cur.get("apparent_temperature"),
+            "humidity": cur.get("relative_humidity_2m"),
+            "windSpeed": cur.get("wind_speed_10m"),
+            "windDirection": cur.get("wind_direction_10m"),
+            "code": cur.get("weather_code"),
+            "isDay": cur.get("is_day"),
+            "precipChance": hours[0]["precipChance"] if hours else None,
+        },
+        "hourly": hours,
+        "daily": days,
+    }
+
+
+def mark_stale(cache: dict[str, Any], err: str) -> dict[str, Any]:
+    out = dict(cache)
+    out["state"] = "stale"
+    out["error"] = err
+    return out
+
+
+# ── IO ──────────────────────────────────────────────────────────────────────
+
+def load_json(path: Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def save_cache(data: dict[str, Any]) -> None:
+    CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CACHE_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, CACHE_FILE)
+
+
+def http_json(url: str, params: dict[str, Any]) -> dict[str, Any]:
+    full = url + "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(full, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def pick_geocode_hit(query: str, hits: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """'City' or 'City, Region' or 'City, CC': filter by the qualifiers, prefer the most populous."""
+    quals = [q.strip().lower() for q in query.split(",")[1:] if q.strip()]
+
+    def ok(h: dict[str, Any]) -> bool:
+        fields = {str(h.get(k, "")).lower() for k in ("country_code", "country", "admin1", "admin2")}
+        return all(q in fields for q in quals)
+
+    cands = [h for h in hits if ok(h)]
+    if not cands:
+        return None
+    return max(cands, key=lambda h: h.get("population") or 0)
+
+
+def geocode_languages() -> list[str]:
+    """Place names are localized by the geocoder ("Lisbon" vs "Lisboa"): exact-name hits are
+    gathered across the session locale and a few common languages (only on the first lookup;
+    the result is cached with the forecast)."""
+    langs = []
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
+        v = os.environ.get(var, "")[:2].lower()
+        if v.isalpha() and len(v) == 2 and v != "c":
+            langs.append(v)
+    langs += ["en", "pt", "es", "fr", "de", "it"]
+    return list(dict.fromkeys(langs))
+
+
+def geocode(query: str) -> dict[str, Any]:
+    name = query.split(",")[0].strip()
+    from concurrent.futures import ThreadPoolExecutor
+
+    errors: list[Exception] = []
+
+    def one(lang: str) -> list[dict[str, Any]]:
+        try:
+            return http_json(GEOCODE_URL, {"name": name, "count": 10, "format": "json", "language": lang}).get("results") or []
+        except Exception as exc:  # one language failing is fine; all failing is a network error
+            errors.append(exc)
+            return []
+
+    langs = geocode_languages()
+    with ThreadPoolExecutor(max_workers=len(langs)) as pool:
+        batches = list(pool.map(one, langs))
+    if len(errors) == len(langs):
+        raise errors[0]
+    found: dict[Any, dict[str, Any]] = {}
+    for batch in batches:
+        for x in batch:
+            if str(x.get("name", "")).lower() == name.lower():
+                found.setdefault(x.get("id", id(x)), x)
+    h = pick_geocode_hit(query, list(found.values()))
+    if not h:
+        raise LookupError(f"location not found: {query}")
+    label = ", ".join(x for x in (h.get("name"), h.get("admin1"), h.get("country_code")) if x)
+    return {"latitude": h["latitude"], "longitude": h["longitude"], "name": label}
+
+
+def fetch(location: dict[str, Any], units: str) -> dict[str, Any]:
+    params = {
+        "latitude": location["latitude"],
+        "longitude": location["longitude"],
+        "timezone": "auto",
+        "forecast_days": 7,
+        "current": "temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,"
+                   "wind_direction_10m,weather_code,is_day",
+        "hourly": "temperature_2m,weather_code,is_day,precipitation_probability",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+    }
+    params.update(unit_params(units))
+    return http_json(FORECAST_URL, params)
+
+
+def main(argv: list[str]) -> int:
+    state = {**DEFAULTS, **(load_json(STATE_FILE) or {})}
+    raw_loc = str(state.get("weatherLocation") or "")
+    units = "imperial" if state.get("weatherUnits") == "imperial" else "metric"
+    try:
+        refresh_min = int(state.get("weatherRefreshMin") or 30)
+    except (TypeError, ValueError):
+        refresh_min = 30
+    cfg_key = f"{raw_loc.strip().lower()}|{units}"
+
+    loc = parse_location(raw_loc)
+    if loc is None:
+        print(json.dumps({"state": "nolocation", "error": "", "hourly": [], "daily": []}))
+        return 0
+
+    cache = load_json(CACHE_FILE)
+    now = time.time()
+    force = "--refresh" in argv
+    if "--cached" in argv or (not force and is_fresh(cache, cfg_key, refresh_min, now)):
+        if cache and cache.get("configKey") == cfg_key:
+            print(json.dumps(cache, ensure_ascii=False))
+        else:
+            print(json.dumps({"state": "error", "error": "no cached data", "hourly": [], "daily": []}))
+        return 0
+
+    try:
+        if "query" in loc:
+            # geocoding result is cached alongside the forecast
+            if cache and cache.get("configKey") == cfg_key and cache.get("location", {}).get("latitude") is not None:
+                c = cache["location"]
+                loc = {"latitude": c["latitude"], "longitude": c["longitude"], "name": c.get("name", raw_loc)}
+            else:
+                loc = geocode(loc["query"])
+        data = normalize(fetch(loc, units), loc, units, now)
+        data["configKey"] = cfg_key
+        save_cache(data)
+        print(json.dumps(data, ensure_ascii=False))
+        return 0
+    except Exception as exc:  # network, DNS, HTTP, JSON, not found
+        err = str(exc) or exc.__class__.__name__
+        if cache and cache.get("configKey") == cfg_key:
+            print(json.dumps(mark_stale(cache, err), ensure_ascii=False))
+        else:
+            print(json.dumps({"state": "error", "error": err, "hourly": [], "daily": []}))
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
