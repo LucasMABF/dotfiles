@@ -13,6 +13,70 @@ Singleton {
     property var wallpapers: []
     property string currentWallpaper: ""
     property var lastWallpaperByTheme: ({})
+    property bool linkThemeWallpaper: false
+    property bool busy: applyProc.running
+    property string lastError: ""
+
+    // ── on-demand thumbnails + dominant colours (one ffmpeg at a time, newest requests first) ──
+    property var thumbQueue: []
+    property var thumbRequested: ({})
+    function ensureThumb(name) {
+        if (!name || root.thumbRequested[name]) return;
+        const w = root.wallpapers.find(x => x.name === name);
+        if (w && w.thumb && w.families && w.families.length > 0) return;
+        const r = Object.assign({}, root.thumbRequested); r[name] = true; root.thumbRequested = r;
+        root.thumbQueue = [name].concat(root.thumbQueue);
+        pumpThumbs();
+    }
+    function pumpThumbs() {
+        if (thumbProc.running || root.thumbQueue.length === 0) return;
+        const next = root.thumbQueue[0];
+        root.thumbQueue = root.thumbQueue.slice(1);
+        thumbProc.command = [ThemeService.ctlPath, "wallpaper", "thumb", next];
+        thumbProc.running = true;
+    }
+    Process {
+        id: thumbProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const d = JSON.parse(text);
+                    if (d.ok) {
+                        root.wallpapers = root.wallpapers.map(w => w.name === d.name
+                            ? Object.assign({}, w, { thumb: d.thumb, color: d.color, base: d.base, families: d.families })
+                            : w);
+                    }
+                } catch (e) {}
+                Qt.callLater(root.pumpThumbs);
+            }
+        }
+    }
+
+    function applyWallpaperTo(wallName, output) {
+        if (!wallName || applyProc.running) return;
+        if (!output) { applyWallpaper(wallName); return; }
+        applyProc.command = [ThemeService.ctlPath, "wallpaper", "set", String(wallName), "--output", String(output)];
+        applyProc.running = true;
+    }
+    function themeFromWallpaper(light) {
+        if (applyProc.running) return;
+        applyProc.command = [ThemeService.ctlPath, "theme", "dynamic"].concat(light ? ["--light"] : []);
+        applyProc.running = true;
+    }
+    function saveCurrentTheme(name) {
+        if (!name || applyProc.running) return;
+        applyProc.command = [ThemeService.ctlPath, "theme", "save", String(name)];
+        applyProc.running = true;
+    }
+    function deleteTheme(id) {
+        if (!id || applyProc.running) return;
+        applyProc.command = [ThemeService.ctlPath, "theme", "delete", String(id)];
+        applyProc.running = true;
+    }
+    function setLinkThemeWallpaper(on) {
+        root.linkThemeWallpaper = on;
+        ThemeService.updateSetting("linkThemeWallpaper", on ? "true" : "false");
+    }
 
     function searchApps(query) {
         const all = (DesktopEntries.applications && DesktopEntries.applications.values)
@@ -98,6 +162,9 @@ Singleton {
                 root.refreshCatalogs();
             }
         }
+        function onWallpaperPickerOpenChanged() {
+            if (ShellState.wallpaperPickerOpen) root.refreshCatalogs();
+        }
     }
 
     Process {
@@ -107,8 +174,9 @@ Singleton {
             onStreamFinished: {
                 try {
                     const d = JSON.parse(text);
-                    if (d.themes) root.themes = d.themes;
+                    if (d.themes && JSON.stringify(d.themes) !== JSON.stringify(root.themes)) root.themes = d.themes;
                     if (d.lastWallpaperByTheme) root.lastWallpaperByTheme = d.lastWallpaperByTheme;
+                    if (d.linkThemeWallpaper !== undefined) root.linkThemeWallpaper = Boolean(d.linkThemeWallpaper);
                 } catch (e) {}
             }
         }
@@ -121,7 +189,20 @@ Singleton {
             onStreamFinished: {
                 try {
                     const d = JSON.parse(text);
-                    if (d.wallpapers) root.wallpapers = d.wallpapers;
+                    if (d.wallpapers) {
+                        // keep thumbs/colours generated meanwhile
+                        const prev = {};
+                        for (const w of root.wallpapers) prev[w.name] = w;
+                        const merged = d.wallpapers.map(w => (!w.thumb && prev[w.name] && prev[w.name].thumb)
+                            ? Object.assign({}, w, { thumb: prev[w.name].thumb, color: prev[w.name].color,
+                                                     base: prev[w.name].base, families: prev[w.name].families })
+                            : w);
+                        // unchanged listing → keep the same array so open carousels don't rebuild delegates
+                        if (JSON.stringify(merged) !== JSON.stringify(root.wallpapers)) {
+                            root.wallpapers = merged;
+                            root.thumbRequested = ({});
+                        }
+                    }
                     if (d.current !== undefined) root.currentWallpaper = String(d.current);
                 } catch (e) {}
             }

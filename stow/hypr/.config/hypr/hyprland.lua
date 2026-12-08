@@ -277,6 +277,13 @@ hl.layer_rule({
 })
 
 hl.layer_rule({
+    name         = "dynamite-picker-blur",          -- wallpaper/theme carousel: blur the panel, not the 0.45 scrim
+    match        = { namespace = "^dynamite-picker$" },
+    blur         = true,
+    ignore_alpha = 0.6,
+})
+
+hl.layer_rule({
     name         = "dynamite-overview-blur",
     match        = { namespace = "^dynamite-overview$" },
     blur         = true,

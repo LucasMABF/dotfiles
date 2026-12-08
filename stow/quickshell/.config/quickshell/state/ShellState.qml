@@ -79,9 +79,15 @@ Singleton {
 
     // ── Wallpaper carousel overlay ──
     property bool wallpaperPickerOpen: false
-    function openWallpaperPicker() {
+    property string pickerTab: "wallpapers"     // "wallpapers" | "themes"
+    function openWallpaperPicker(tab) {
         closeAll();
+        if (tab) root.pickerTab = tab;
         root.wallpaperPickerOpen = true;
+    }
+    function toggleWallpaperPicker(tab) {
+        if (root.wallpaperPickerOpen && (!tab || tab === root.pickerTab)) closeWallpaperPicker();
+        else openWallpaperPicker(tab);
     }
     function closeWallpaperPicker() { root.wallpaperPickerOpen = false; }
 

@@ -23,6 +23,7 @@ HOME = Path.home()
 XDG_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
 XDG_STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state"))
 XDG_CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache"))
+XDG_DATA = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
 
 DOTFILES = Path(__file__).resolve().parent.parent
 THEMES_DIR = DOTFILES / "dynamite" / "themes"
@@ -33,6 +34,9 @@ STATE_FILE = STATE_DIR / "state.json"
 ACTIVE_THEME_JSON = STATE_DIR / "active-theme.json"
 CURRENT_WALLPAPER_LINK = STATE_DIR / "current_wallpaper"
 THUMBS_DIR = XDG_CACHE / "dynamite" / "thumbs"
+WALL_COLORS_CACHE = XDG_CACHE / "dynamite" / "wallpaper-colors.json"
+SAVED_THEMES_DIR = XDG_DATA / "dynamite" / "themes"      # user-saved palettes (mutable, outside Git)
+WALL_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 LOCK_WALLPAPER_LINK = STATE_DIR / "lock_wallpaper"     # static frame of the current wallpaper
 LOCK_FRAME_PNG = STATE_DIR / "lock_frame.png"
 LOCK_AVATAR_LINK = STATE_DIR / "lock_avatar"
@@ -67,6 +71,9 @@ DEFAULT_STATE: dict[str, Any] = {
     "activityIdleSec": 120,
     # Lock screen avatar: "" = ~/.face when present, otherwise a neutral placeholder
     "lockAvatarPath": "",
+    # false: theme and wallpaper change independently. true: applying a theme also switches to
+    # its remembered wallpaper, and a new wallpaper re-derives the palette when "dynamic" is active.
+    "linkThemeWallpaper": False,
 }
 
 
@@ -478,37 +485,131 @@ radio-btn-active   = {strip_hash(c['accent'])}
 """
 
 
+def color_family(r: int, g: int, b: int) -> str:
+    """Coarse colour family used by the wallpaper colour filters."""
+    mx, mn = max(r, g, b), min(r, g, b)
+    v = mx / 255.0
+    sat = 0.0 if mx == 0 else (mx - mn) / mx
+    if v < 0.22:
+        return "dark"
+    if sat < 0.18:
+        return "dark" if v < 0.35 else ("light" if v > 0.78 else "neutral")
+    d = float(mx - mn)
+    if mx == r:
+        h = ((g - b) / d) % 6
+    elif mx == g:
+        h = (b - r) / d + 2
+    else:
+        h = (r - g) / d + 4
+    hue = h * 60.0
+    for limit, name in ((15, "red"), (45, "orange"), (70, "yellow"), (165, "green"), (200, "cyan"),
+                        (255, "blue"), (290, "purple"), (345, "pink"), (361, "red")):
+        if hue < limit:
+            return name
+    return "red"
+
+
+def _dominant_and_accent(image: Path) -> tuple[tuple[int, int, int], tuple[int, int, int]] | None:
+    if not shutil.which("ffmpeg"):
+        return None
+    proc = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(image), "-frames:v", "1", "-vf", "scale=32:18",
+         "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        capture_output=True, timeout=10,
+    )
+    raw = proc.stdout
+    if len(raw) < 3:
+        return None
+    buckets: dict[int, list[float]] = {}
+    for i in range(0, len(raw) - 2, 3):
+        r, g, bl = raw[i], raw[i + 1], raw[i + 2]
+        key = ((r >> 5) << 6) | ((g >> 5) << 3) | (bl >> 5)
+        e = buckets.setdefault(key, [0, 0, 0, 0, 0.0])
+        mx, mn = max(r, g, bl), min(r, g, bl)
+        lum = 0.2126 * r + 0.7152 * g + 0.0722 * bl
+        sat = (mx - mn) / (mx + 1.0)
+        e[0] += 1; e[1] += r; e[2] += g; e[3] += bl
+        if 30 < lum < 235:
+            e[4] += 1 + sat * 10          # accent weight: frequent *and* saturated
+    avg = lambda x: (int(x[1] // x[0]), int(x[2] // x[0]), int(x[3] // x[0]))
+    dom = max(buckets.values(), key=lambda x: x[0])
+    acc = max(buckets.values(), key=lambda x: x[4])
+    return avg(dom), (avg(acc) if acc[4] > 0 else avg(dom))
+
+
+def _load_wall_colors() -> dict[str, Any]:
+    try:
+        d = json.loads(WALL_COLORS_CACHE.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def list_wallpapers() -> list[dict[str, str]]:
-    THUMBS_DIR.mkdir(parents=True, exist_ok=True)
-    for stale_jpg in THUMBS_DIR.glob("*.jpg"):
-        stale_jpg.unlink(missing_ok=True)
-    exts = {".png", ".jpg", ".jpeg", ".webp"}
+    """Fast listing: existing thumbnails and cached colours only (see wallpaper_thumb())."""
     items: list[dict[str, str]] = []
     if not WALLPAPERS_DIR.is_dir():
         return items
+    colors = _load_wall_colors()
     for entry in sorted(WALLPAPERS_DIR.iterdir(), key=lambda p: p.name.lower()):
-        if entry.is_file() and entry.suffix.lower() in exts:
-            thumb = THUMBS_DIR / f"{entry.stem}.png"
-            if not thumb.is_file() or thumb.stat().st_mtime < entry.stat().st_mtime:
-                if shutil.which("ffmpeg"):
-                    subprocess.run(
-                        [
-                            "ffmpeg", "-y", "-loglevel", "error",
-                            "-i", str(entry),
-                            "-frames:v", "1",
-                            "-vf", "scale=480:270:force_original_aspect_ratio=increase,crop=480:270",
-                            str(thumb),
-                        ],
-                        stdout=subprocess.DEVNULL,
-                        stderr=subprocess.DEVNULL,
-                    )
-            items.append({
-                "name": entry.name,
-                "label": entry.stem.replace("_", " ").title(),
-                "path": str(entry),
-                "thumb": str(thumb if thumb.is_file() else entry),
-            })
+        try:
+            if not (entry.is_file() and entry.suffix.lower() in WALL_EXTS):
+                continue
+            mtime = entry.stat().st_mtime
+        except OSError:
+            continue
+        thumb = THUMBS_DIR / f"{entry.stem}.png"
+        fresh = thumb.is_file() and thumb.stat().st_mtime >= mtime
+        c = colors.get(entry.name) or {}
+        if c.get("mtime") != mtime:
+            c = {}
+        items.append({
+            "name": entry.name,
+            "label": entry.stem.replace("_", " ").title(),
+            "path": str(entry),
+            "thumb": str(thumb) if fresh else "",
+            "animated": entry.suffix.lower() == ".gif",
+            "color": c.get("color", ""),
+            "base": c.get("base", ""),
+            "families": c.get("families", []),
+        })
     return items
+
+
+def wallpaper_thumb(name: str) -> dict[str, Any]:
+    """Generate (if stale) the thumbnail + dominant colour of one wallpaper. Called on demand by
+    the UI for the items it is about to show, so listing never blocks on ffmpeg."""
+    if "/" in name or "\\" in name or name.startswith("."):
+        return {"ok": False, "error": "invalid name"}
+    src = WALLPAPERS_DIR / name
+    if not src.is_file() or src.suffix.lower() not in WALL_EXTS:
+        return {"ok": False, "error": "not found"}
+    THUMBS_DIR.mkdir(parents=True, exist_ok=True)
+    mtime = src.stat().st_mtime
+    thumb = THUMBS_DIR / f"{src.stem}.png"
+    if not thumb.is_file() or thumb.stat().st_mtime < mtime:
+        if shutil.which("ffmpeg"):
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-frames:v", "1",
+                 "-vf", "scale=480:270:force_original_aspect_ratio=increase,crop=480:270", str(thumb)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
+            )
+    colors = _load_wall_colors()
+    c = colors.get(name) or {}
+    if c.get("mtime") != mtime and thumb.is_file():
+        da = _dominant_and_accent(thumb)
+        if da:
+            dom, acc = da
+            fams = [color_family(*dom)]
+            if color_family(*acc) not in fams:
+                fams.append(color_family(*acc))
+            c = {"mtime": mtime, "color": "#%02x%02x%02x" % acc, "base": "#%02x%02x%02x" % dom,
+                 "family": fams[0], "families": fams}
+            colors[name] = c
+            WALL_COLORS_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write_json(WALL_COLORS_CACHE, colors)
+    return {"ok": thumb.is_file(), "name": name, "thumb": str(thumb) if thumb.is_file() else "",
+            "color": c.get("color", ""), "base": c.get("base", ""), "families": c.get("families", [])}
 
 
 def load_all_themes() -> list[dict[str, Any]]:
@@ -539,10 +640,70 @@ def load_all_themes() -> list[dict[str, Any]]:
     return result
 
 
+def load_saved_themes() -> list[dict[str, Any]]:
+    out = []
+    if SAVED_THEMES_DIR.is_dir():
+        for d in sorted(SAVED_THEMES_DIR.iterdir()):
+            tj = d / "theme.json"
+            try:
+                if d.is_dir() and tj.is_file():
+                    data = json.loads(tj.read_text(encoding="utf-8"))
+                    if isinstance(data, dict) and data.get("id") and isinstance(data.get("colors"), dict):
+                        data["saved"] = True
+                        out.append(data)
+            except (OSError, ValueError):
+                continue
+    return out
+
+
+def find_theme(theme_id: str) -> dict[str, Any] | None:
+    for base in (THEMES_DIR, SAVED_THEMES_DIR):
+        tj = base / theme_id / "theme.json"
+        if tj.is_file():
+            return json.loads(tj.read_text(encoding="utf-8"))
+    return None
+
+
+def slug(name: str) -> str:
+    s2 = re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_")
+    return s2[:40]
+
+
+def cmd_theme_save(name: str) -> int:
+    """Save the active palette (e.g. one extracted from a wallpaper) as a named theme."""
+    name = name.strip()[:48]
+    sid = slug(name)
+    if not sid:
+        print(json.dumps({"ok": False, "error": "invalid name"}))
+        return 1
+    sid = "saved_" + sid
+    try:
+        active = json.loads(ACTIVE_THEME_JSON.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        print(json.dumps({"ok": False, "error": "no active theme"}))
+        return 1
+    data = {k: v for k, v in active.items() if k not in ("activeWallpaper", "saved")}
+    data["id"] = sid
+    data["name"] = name
+    data["subtitle"] = "Saved palette"
+    data["defaultWallpaper"] = active.get("activeWallpaper", data.get("defaultWallpaper", ""))
+    atomic_write_json(SAVED_THEMES_DIR / sid / "theme.json", data)
+    print(json.dumps({"ok": True, "id": sid}))
+    return 0
+
+
+def cmd_theme_delete(theme_id: str) -> int:
+    if not theme_id.startswith("saved_") or "/" in theme_id or not (SAVED_THEMES_DIR / theme_id).is_dir():
+        print(json.dumps({"ok": False, "error": "only saved themes can be deleted"}))
+        return 1
+    shutil.rmtree(SAVED_THEMES_DIR / theme_id)
+    print(json.dumps({"ok": True}))
+    return 0
+
+
 def cmd_sync_theme_files() -> int:
     themes = load_all_themes()
     index_summary = []
-    list_wallpapers()  # Ensure PNG thumbnails are up to date
     for t in themes:
         tdir = THEMES_DIR / t["id"]
         atomic_write_text(tdir / "kitty-theme.conf", render_kitty_theme(t))
@@ -636,6 +797,31 @@ def _point_link(link: Path, target: Path) -> None:
         tmp.unlink()
     tmp.symlink_to(target)
     os.replace(tmp, link)
+
+
+def apply_wallpaper_output(wall_name: str, output: str) -> bool:
+    """Wallpaper for a single output (awww -o). Remembered in state.wallpaperByOutput; the
+    global current_wallpaper (and so the lock screen) is left as is."""
+    if "/" in wall_name or wall_name.startswith(".") or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", output):
+        return False
+    wall_path = (WALLPAPERS_DIR / wall_name).resolve()
+    if wall_path.parent != WALLPAPERS_DIR.resolve() or not wall_path.is_file():
+        return False
+    if not shutil.which("awww") or not ensure_awww_ready():
+        return False
+    res = subprocess.run(
+        ["awww", "img", "-o", output, "--resize", "crop", "--transition-type", "fade",
+         "--transition-step", "90", "--transition-fps", "60", "--transition-duration", "0.55", str(wall_path)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    if res.returncode != 0:
+        return False
+    state = load_state()
+    per = state.get("wallpaperByOutput") if isinstance(state.get("wallpaperByOutput"), dict) else {}
+    per[output] = wall_name
+    state["wallpaperByOutput"] = per
+    save_state(state)
+    return True
 
 
 def update_lock_assets() -> dict[str, Any]:
@@ -1055,7 +1241,12 @@ def _activate_theme_payload(theme_data: dict[str, Any], chosen_wall: str, record
     atomic_write_text(current_dir / "spicetify-color.ini", spicetify_ini)
     safe_rel_symlink(current_dir / "spicetify-color.ini", XDG_CONFIG / "spicetify" / "Themes" / "theme" / "color.ini")
 
-    apply_wallpaper_file(chosen_wall, remember_for_theme=theme_id)
+    if chosen_wall and chosen_wall != current_wallpaper_name():
+        apply_wallpaper_file(chosen_wall, remember_for_theme=theme_id)
+    elif chosen_wall:
+        state = load_state()
+        state.setdefault("lastWallpaperByTheme", {})[theme_id] = chosen_wall
+        save_state(state)
     resolved_cursor, resolved_cursor_sz = update_gtk_settings(theme_data)
 
     if shutil.which("kitty"):
@@ -1094,17 +1285,31 @@ def _activate_theme_payload(theme_data: dict[str, Any], chosen_wall: str, record
     return 0
 
 
+def current_wallpaper_name() -> str:
+    try:
+        t = CURRENT_WALLPAPER_LINK.resolve()
+        if t.is_file() and t.parent == WALLPAPERS_DIR.resolve():
+            return t.name
+    except OSError:
+        pass
+    return ""
+
+
 def cmd_theme_apply(theme_id: str) -> int:
     cmd_sync_theme_files()
-    tdir = THEMES_DIR / theme_id
-    tj = tdir / "theme.json"
-    if not tj.is_file():
+    theme_data = find_theme(theme_id)
+    if not theme_data:
         print(f"Unknown theme: {theme_id}", file=sys.stderr)
         return 1
-    theme_data = json.loads(tj.read_text(encoding="utf-8"))
     state = load_state()
-    remembered = state.get("lastWallpaperByTheme", {}).get(theme_id)
-    chosen_wall = remembered if (remembered and (WALLPAPERS_DIR / remembered).is_file()) else theme_data["defaultWallpaper"]
+    current = current_wallpaper_name()
+    if state.get("linkThemeWallpaper", False) or not current:
+        remembered = state.get("lastWallpaperByTheme", {}).get(theme_id)
+        chosen_wall = remembered if (remembered and (WALLPAPERS_DIR / remembered).is_file()) else theme_data.get("defaultWallpaper", "")
+        if not (WALLPAPERS_DIR / chosen_wall).is_file():
+            chosen_wall = current
+    else:
+        chosen_wall = current      # independent: the theme doesn't touch the wallpaper
     return _activate_theme_payload(theme_data, chosen_wall, record_previous=True)
 
 
@@ -1178,6 +1383,8 @@ def _mix_rgb(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> str:
 
 def cmd_theme_dynamic(wall_arg: str = "", light_mode: bool = False) -> int:
     state = load_state()
+    if not wall_arg:
+        wall_arg = current_wallpaper_name()
     if not wall_arg:
         active_t = state.get("activeTheme", "nord")
         wall_arg = state.get("lastWallpaperByTheme", {}).get(active_t, "")
@@ -1405,18 +1612,28 @@ def main(argv: list[str]) -> int:
             cmd_sync_theme_files()
             idx = json.loads((THEMES_DIR / "index.json").read_text(encoding="utf-8"))
             walls = {w["name"]: w for w in list_wallpapers()}
+            for t in load_saved_themes():
+                idx.setdefault("themes", []).append({
+                    "id": t["id"], "name": t.get("name", t["id"]), "subtitle": t.get("subtitle", ""),
+                    "defaultWallpaper": t.get("defaultWallpaper", ""), "colors": t["colors"], "saved": True,
+                })
             for item in idx.get("themes", []):
                 dw = item.get("defaultWallpaper", "")
                 winfo = walls.get(dw, {})
                 item["wallpaperPath"] = winfo.get("path", str(WALLPAPERS_DIR / dw))
-                item["previewThumb"] = winfo.get("thumb", str(WALLPAPERS_DIR / dw))
+                item["previewThumb"] = winfo.get("thumb") or str(WALLPAPERS_DIR / dw)
             state = load_state()
             idx["activeTheme"] = state.get("activeTheme", "sapphire")
             idx["lastWallpaperByTheme"] = state.get("lastWallpaperByTheme", {})
+            idx["linkThemeWallpaper"] = bool(state.get("linkThemeWallpaper", False))
             print(json.dumps(idx))
             return 0
         if sub == "apply" and len(argv) > 3:
             return cmd_theme_apply(argv[3])
+        if sub == "save" and len(argv) > 3:
+            return cmd_theme_save(argv[3])
+        if sub == "delete" and len(argv) > 3:
+            return cmd_theme_delete(argv[3])
         if sub == "restore":
             return cmd_theme_restore()
         if sub == "dynamic":
@@ -1446,12 +1663,43 @@ def main(argv: list[str]) -> int:
                 walls = list_wallpapers()
                 wall = walls[0]["name"] if walls else ""
             ok = apply_wallpaper_file(wall, remember_for_theme=active_t) if wall else False
+            # per-output choices on top, only for outputs that are connected now
+            per = state.get("wallpaperByOutput") if isinstance(state.get("wallpaperByOutput"), dict) else {}
+            if per and shutil.which("hyprctl"):
+                try:
+                    mons = json.loads(subprocess.run(["hyprctl", "monitors", "-j"], capture_output=True, text=True).stdout or "[]")
+                    names = {m.get("name") for m in mons}
+                    for out_name, w in per.items():
+                        if out_name in names and (WALLPAPERS_DIR / str(w)).is_file():
+                            apply_wallpaper_output(str(w), out_name)
+                except Exception:
+                    pass
             print(json.dumps({"ok": ok, "wallpaper": wall}))
             return 0 if ok else 1
+        if sub == "thumb" and len(argv) > 3:
+            print(json.dumps(wallpaper_thumb(argv[3])))
+            return 0
         if sub == "set" and len(argv) > 3:
-            ok = apply_wallpaper_file(argv[3])
+            output = ""
+            if "--output" in argv[4:]:
+                i = argv.index("--output")
+                output = argv[i + 1] if i + 1 < len(argv) else ""
+            if output:
+                ok = apply_wallpaper_output(argv[3], output)
+            else:
+                ok = apply_wallpaper_file(argv[3])
+                state = load_state()
+                if ok and state.get("linkThemeWallpaper", False) and state.get("activeTheme") == "dynamic":
+                    # linked: the palette follows the wallpaper
+                    with open(os.devnull, "w") as devnull:
+                        old = sys.stdout
+                        sys.stdout = devnull
+                        try:
+                            cmd_theme_dynamic(argv[3])
+                        finally:
+                            sys.stdout = old
             notify_qs_ipc("shell", "refreshState")
-            print(json.dumps({"ok": ok, "wallpaper": argv[3]}))
+            print(json.dumps({"ok": ok, "wallpaper": argv[3], "output": output}))
             return 0 if ok else 1
 
     if cmd == "settings":

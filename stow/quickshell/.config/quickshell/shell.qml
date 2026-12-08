@@ -63,12 +63,12 @@ ShellRoot {
             return ShellState.current;
         }
         function themes(): string {
-            ShellState.toggleState("launcher", "themes");
-            return ShellState.current;
+            ShellState.toggleWallpaperPicker("themes");
+            return ShellState.wallpaperPickerOpen ? "themes" : "closed";
         }
         function wallpapers(): string {
-            ShellState.toggleState("launcher", "wallpapers");
-            return ShellState.current;
+            ShellState.toggleWallpaperPicker("wallpapers");
+            return ShellState.wallpaperPickerOpen ? "wallpapers" : "closed";
         }
         function control(): string {
             ShellState.toggleState("control", "");
@@ -772,6 +772,21 @@ ShellRoot {
                     }
                 }
 
+            }
+
+            // 1b. Wallpaper carousel / theme selector overlay (only mapped while open or fading)
+            PanelWindow {
+                id: pickerWindow
+                screen: screenScope.modelData
+                visible: screenScope.shouldShowOnScreen && (ShellState.wallpaperPickerOpen || pickerContent.visible)
+                color: "transparent"
+                anchors { top: true; bottom: true; left: true; right: true }
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.namespace: "dynamite-picker"
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.keyboardFocus: ShellState.wallpaperPickerOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+                WallpaperCarousel { id: pickerContent }
             }
 
             // 2. Secondary Click-Through OSD Pill (only shown if hardware keys pressed while an interactive panel is already open)
