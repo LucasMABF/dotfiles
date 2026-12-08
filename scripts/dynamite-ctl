@@ -48,6 +48,7 @@ DEFAULT_STATE: dict[str, Any] = {
     "pacmanBgEnabled": True,
     "pacmanSoundEnabled": True,
     "pacmanSoundVolume": 0.45,
+    "previousTheme": "nord",
     "lastWallpaperByTheme": {},
 }
 
@@ -495,13 +496,17 @@ def list_wallpapers() -> list[dict[str, str]]:
 
 def load_all_themes() -> list[dict[str, Any]]:
     order = [
+        "nord",
+        "catppuccin_mocha",
+        "catppuccin_latte",
+        "gruvbox_dark",
+        "gruvbox_light",
         "sapphire",
         "emerald",
         "obsidian",
         "tokyo_night",
         "cyber_nord",
         "catppuccin_sapphire",
-        "nord",
     ]
     found: dict[str, dict[str, Any]] = {}
     if THEMES_DIR.is_dir():
@@ -635,7 +640,9 @@ def update_gtk_settings(t: dict[str, Any]) -> tuple[str, int]:
         cursor_theme = req_cursor if _asset_exists(req_cursor, icon_dirs) else "default"
         cursor_size = int(gtk_cfg.get("cursorSize", 28))
 
-    gtk_theme = req_gtk if (req_gtk == "Adwaita-dark" or _asset_exists(req_gtk, theme_dirs)) else "Adwaita-dark"
+    is_light = t.get("mode", "dark") == "light"
+    default_gtk = "Adwaita" if is_light else "Adwaita-dark"
+    gtk_theme = req_gtk if (req_gtk in ("Adwaita", "Adwaita-dark") or _asset_exists(req_gtk, theme_dirs)) else default_gtk
     icon_theme = req_icon if _asset_exists(req_icon, icon_dirs) else "Adwaita"
     ui_font = f"{t['typography']['uiFont']} 10"
 
@@ -659,9 +666,17 @@ def update_gtk_settings(t: dict[str, Any]) -> tuple[str, int]:
         s["gtk-font-name"] = ui_font
         s["gtk-cursor-theme-name"] = cursor_theme
         s["gtk-cursor-theme-size"] = str(cursor_size)
-        s["gtk-application-prefer-dark-theme"] = "1"
+        s["gtk-application-prefer-dark-theme"] = "0" if is_light else "1"
         with open(ini_path, "w", encoding="utf-8") as fh:
             cp.write(fh, space_around_delimiters=False)
+
+    if shutil.which("gsettings"):
+        scheme = "prefer-light" if is_light else "prefer-dark"
+        subprocess.run(
+            ["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", scheme],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
 
     # Generate theme-synced GTK4 (Libadwaita / Nautilus) & GTK3 CSS with round macOS window controls
     c = t.get("colors", {})
@@ -932,50 +947,44 @@ headerbar button.titlebutton.close:hover,
     return cursor_theme, cursor_size
 
 
-def cmd_theme_apply(theme_id: str) -> int:
-    cmd_sync_theme_files()
-    tdir = THEMES_DIR / theme_id
-    tj = tdir / "theme.json"
-    if not tj.is_file():
-        print(f"Unknown theme: {theme_id}", file=sys.stderr)
-        return 1
-
-    theme_data = json.loads(tj.read_text(encoding="utf-8"))
+def _activate_theme_payload(theme_data: dict[str, Any], chosen_wall: str, record_previous: bool = True) -> int:
+    theme_id = theme_data["id"]
     state = load_state()
+    prev_active = state.get("activeTheme", "nord")
+    if record_previous and prev_active and prev_active != theme_id and prev_active != "dynamic":
+        state["previousTheme"] = prev_active
     state["activeTheme"] = theme_id
-    remembered = state.get("lastWallpaperByTheme", {}).get(theme_id)
-    chosen_wall = remembered if (remembered and (WALLPAPERS_DIR / remembered).is_file()) else theme_data["defaultWallpaper"]
     state.setdefault("lastWallpaperByTheme", {})[theme_id] = chosen_wall
     save_state(state)
 
-    # Write active-theme.json watched reactively by Quickshell
     active_payload = dict(theme_data)
     active_payload["activeWallpaper"] = chosen_wall
     atomic_write_json(ACTIVE_THEME_JSON, active_payload)
 
-    # Write generated active theme files into mutable XDG_STATE_HOME/dynamite/current/
-    # so GNU Stow symlinks in ~/.config are NEVER overwritten or mutated on palette switches!
+    # Write all generated active theme files ONLY into mutable XDG_STATE_HOME/dynamite/current/
     current_dir = STATE_DIR / "current"
     current_dir.mkdir(parents=True, exist_ok=True)
+    kitty_conf = render_kitty_theme(theme_data)
     rofi_rasi = render_rofi_theme(theme_data)
-    atomic_write_text(tdir / "rofi-theme.rasi", rofi_rasi)
-    atomic_write_text(current_dir / "kitty-theme.conf", (tdir / "kitty-theme.conf").read_text(encoding="utf-8"))
+    starship_toml = render_starship(theme_data)
+    hypr_lua = render_hypr_theme_lua(theme_data)
+    hyprlock_conf = render_hyprlock_colors(theme_data)
+    spicetify_ini = render_spicetify_colors(theme_data)
+
+    atomic_write_text(current_dir / "kitty-theme.conf", kitty_conf)
     atomic_write_text(current_dir / "rofi-theme.rasi", rofi_rasi)
-    atomic_write_text(current_dir / "starship.toml", (tdir / "starship.toml").read_text(encoding="utf-8"))
-    atomic_write_text(current_dir / "hypr-theme.lua", (tdir / "hypr-theme.lua").read_text(encoding="utf-8"))
-    atomic_write_text(current_dir / "hyprlock-theme.conf", (tdir / "hyprlock-theme.conf").read_text(encoding="utf-8"))
-    safe_rel_symlink(tdir / "spicetify-color.ini", XDG_CONFIG / "spicetify" / "Themes" / "theme" / "color.ini")
+    atomic_write_text(current_dir / "starship.toml", starship_toml)
+    atomic_write_text(current_dir / "hypr-theme.lua", hypr_lua)
+    atomic_write_text(current_dir / "hyprlock-theme.conf", hyprlock_conf)
+    atomic_write_text(current_dir / "spicetify-color.ini", spicetify_ini)
+    safe_rel_symlink(current_dir / "spicetify-color.ini", XDG_CONFIG / "spicetify" / "Themes" / "theme" / "color.ini")
 
-    # Apply wallpaper and update current_wallpaper link for hyprlock
     apply_wallpaper_file(chosen_wall, remember_for_theme=theme_id)
-
-    # Update GTK preferences
     resolved_cursor, resolved_cursor_sz = update_gtk_settings(theme_data)
 
-    # Live-reload Kitty instances via remote control socket + SIGUSR1
     if shutil.which("kitty"):
         subprocess.run(
-            ["kitty", "@", "--to", "unix:@dynamite-kitty", "set-colors", "--all", "--configured", str(tdir / "kitty-theme.conf")],
+            ["kitty", "@", "--to", "unix:@dynamite-kitty", "set-colors", "--all", "--configured", str(current_dir / "kitty-theme.conf")],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -987,7 +996,6 @@ def cmd_theme_apply(theme_id: str) -> int:
     except Exception:
         pass
 
-    # Live-reload Hyprland & cursor
     if shutil.which("hyprctl"):
         subprocess.run(["hyprctl", "reload", "config-only"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(
@@ -996,7 +1004,6 @@ def cmd_theme_apply(theme_id: str) -> int:
             stderr=subprocess.DEVNULL,
         )
 
-    # Live-reload Spicetify if installed & backed up
     spicetify_bin = shutil.which("spicetify") or str(HOME / ".local" / "bin" / "spicetify")
     if Path(spicetify_bin).is_file():
         subprocess.Popen(
@@ -1007,8 +1014,173 @@ def cmd_theme_apply(theme_id: str) -> int:
         )
 
     notify_qs_ipc("shell", "refreshState")
-    print(json.dumps({"ok": True, "theme": theme_id, "wallpaper": chosen_wall}))
+    print(json.dumps({"ok": True, "theme": theme_id, "wallpaper": chosen_wall, "previousTheme": state.get("previousTheme", "nord")}))
     return 0
+
+
+def cmd_theme_apply(theme_id: str) -> int:
+    cmd_sync_theme_files()
+    tdir = THEMES_DIR / theme_id
+    tj = tdir / "theme.json"
+    if not tj.is_file():
+        print(f"Unknown theme: {theme_id}", file=sys.stderr)
+        return 1
+    theme_data = json.loads(tj.read_text(encoding="utf-8"))
+    state = load_state()
+    remembered = state.get("lastWallpaperByTheme", {}).get(theme_id)
+    chosen_wall = remembered if (remembered and (WALLPAPERS_DIR / remembered).is_file()) else theme_data["defaultWallpaper"]
+    return _activate_theme_payload(theme_data, chosen_wall, record_previous=True)
+
+
+def cmd_theme_restore() -> int:
+    state = load_state()
+    prev = state.get("previousTheme", "nord")
+    if not (THEMES_DIR / prev / "theme.json").is_file():
+        prev = "nord"
+    return cmd_theme_apply(prev)
+
+
+def _extract_wallpaper_accent_rgb(wall_path: Path) -> tuple[tuple[int, int, int], tuple[int, int, int]]:
+    """Extract vibrant primary & secondary accent RGB from image via matugen (if installed) or ffmpeg RGB sampling."""
+    if shutil.which("matugen"):
+        try:
+            proc = subprocess.run(
+                ["matugen", "image", str(wall_path), "--json", "hex"],
+                capture_output=True,
+                text=True,
+                timeout=8,
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                mdata = json.loads(proc.stdout)
+                colors = mdata.get("colors", {})
+                p_hex = (colors.get("primary", {}).get("dark") or colors.get("primary", {}).get("default") or "#88c0d0").lstrip("#")
+                s_hex = (colors.get("secondary", {}).get("dark") or colors.get("tertiary", {}).get("dark") or "#81a1c1").lstrip("#")
+                p_rgb = (int(p_hex[0:2], 16), int(p_hex[2:4], 16), int(p_hex[4:6], 16))
+                s_rgb = (int(s_hex[0:2], 16), int(s_hex[2:4], 16), int(s_hex[4:6], 16))
+                return p_rgb, s_rgb
+        except Exception:
+            pass
+
+    if shutil.which("ffmpeg"):
+        proc = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(wall_path), "-vf", "scale=48:48", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+            capture_output=True,
+            timeout=6,
+        )
+        raw = proc.stdout
+        if len(raw) >= 3:
+            buckets: dict[int, list[int]] = {}
+            for i in range(0, len(raw) - 2, 3):
+                r, g, b = raw[i], raw[i + 1], raw[i + 2]
+                mx, mn = max(r, g, b), min(r, g, b)
+                sat = (mx - mn) / (mx + 1.0)
+                lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+                if lum < 25 or lum > 240:
+                    continue
+                key = ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5)
+                weight = int(1 + sat * 10)
+                entry = buckets.setdefault(key, [0, 0, 0, 0])
+                entry[0] += weight
+                entry[1] += r * weight
+                entry[2] += g * weight
+                entry[3] += b * weight
+            if buckets:
+                ranked = sorted(buckets.values(), key=lambda x: x[0], reverse=True)
+                p = (ranked[0][1] // ranked[0][0], ranked[0][2] // ranked[0][0], ranked[0][3] // ranked[0][0])
+                s_item = ranked[min(2, len(ranked) - 1)]
+                s = (s_item[1] // s_item[0], s_item[2] // s_item[0], s_item[3] // s_item[0])
+                return p, s
+    return (136, 192, 208), (129, 161, 193)
+
+
+def _mix_rgb(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> str:
+    r = max(0, min(255, int(round(a[0] * (1.0 - t) + b[0] * t))))
+    g = max(0, min(255, int(round(a[1] * (1.0 - t) + b[1] * t))))
+    bl = max(0, min(255, int(round(a[2] * (1.0 - t) + b[2] * t))))
+    return f"#{r:02x}{g:02x}{bl:02x}"
+
+
+def cmd_theme_dynamic(wall_arg: str = "", light_mode: bool = False) -> int:
+    state = load_state()
+    if not wall_arg:
+        active_t = state.get("activeTheme", "nord")
+        wall_arg = state.get("lastWallpaperByTheme", {}).get(active_t, "")
+    if not wall_arg or not (WALLPAPERS_DIR / wall_arg).is_file():
+        walls = list_wallpapers()
+        if not walls:
+            print("No wallpapers found", file=sys.stderr)
+            return 1
+        wall_arg = walls[0]["name"]
+
+    wall_path = (WALLPAPERS_DIR / wall_arg).resolve()
+    prim, sec = _extract_wallpaper_accent_rgb(wall_path)
+    # Boost accent legibility
+    acc = _mix_rgb(prim, (255, 255, 255) if not light_mode else (15, 20, 30), 0.22)
+    acc2 = _mix_rgb(sec, (255, 255, 255) if not light_mode else (15, 20, 30), 0.18)
+
+    if light_mode:
+        base_white = (246, 247, 250)
+        bg = _mix_rgb(base_white, prim, 0.10)
+        surf = _mix_rgb((252, 253, 255), prim, 0.05)
+        surf_alt = _mix_rgb((236, 239, 245), prim, 0.12)
+        hover = _mix_rgb((222, 227, 236), prim, 0.16)
+        border = _mix_rgb((185, 192, 205), prim, 0.20)
+        text = "#1e222a"
+        text2 = "#4c5362"
+        acc_text = "#ffffff"
+        acc_muted = _mix_rgb(base_white, prim, 0.24)
+    else:
+        base_dark = (16, 18, 24)
+        bg = _mix_rgb(base_dark, prim, 0.08)
+        surf = _mix_rgb((24, 27, 36), prim, 0.11)
+        surf_alt = _mix_rgb((32, 36, 48), prim, 0.14)
+        hover = _mix_rgb((44, 50, 65), prim, 0.18)
+        border = _mix_rgb((66, 74, 94), prim, 0.22)
+        text = "#eef2f8"
+        text2 = "#b8c1d1"
+        acc_text = "#101218"
+        acc_muted = _mix_rgb((28, 32, 42), prim, 0.35)
+
+    template = json.loads((THEMES_DIR / "nord" / "theme.json").read_text(encoding="utf-8"))
+    dyn_theme: dict[str, Any] = dict(template)
+    dyn_theme["id"] = "dynamic"
+    dyn_theme["name"] = f"Dynamic ({Path(wall_arg).stem.replace('_', ' ').title()})"
+    dyn_theme["subtitle"] = "Paleta gerada dinamicamente do papel de parede"
+    dyn_theme["mode"] = "light" if light_mode else "dark"
+    dyn_theme["defaultWallpaper"] = wall_arg
+    dyn_theme["colors"] = {
+        "bg": bg,
+        "surface": surf,
+        "surfaceAlt": surf_alt,
+        "surfaceHover": hover,
+        "border": border,
+        "text": text,
+        "textSecondary": text2,
+        "accent": acc,
+        "accentSecondary": acc2,
+        "accentMuted": acc_muted,
+        "accentText": acc_text,
+        "error": "#d20f39" if light_mode else "#f38ba8",
+        "warning": "#df8e1d" if light_mode else "#f9e2af",
+        "success": "#40a02b" if light_mode else "#a6e3a1",
+    }
+    dyn_theme["gtk"] = {
+        "theme": "Adwaita" if light_mode else "Adwaita-dark",
+        "iconTheme": "Papirus-Light" if light_mode else "Papirus-Dark",
+        "cursorTheme": "Bibata-Modern-Ice",
+        "cursorSize": 19,
+    }
+    dyn_theme["terminal"] = dict(template["terminal"])
+    dyn_theme["terminal"]["background"] = surf
+    dyn_theme["terminal"]["foreground"] = text
+    dyn_theme["terminal"]["selectionBg"] = hover
+    dyn_theme["terminal"]["selectionFg"] = text
+    dyn_theme["terminal"]["cursor"] = acc
+    dyn_theme["terminal"]["cursorText"] = surf
+    dyn_theme["terminal"]["url"] = acc2
+
+    atomic_write_json(STATE_DIR / "dynamic-theme.json", dyn_theme)
+    return _activate_theme_payload(dyn_theme, wall_arg, record_previous=True)
 
 
 def find_backlight_dir() -> Path | None:
@@ -1169,6 +1341,12 @@ def main(argv: list[str]) -> int:
             return 0
         if sub == "apply" and len(argv) > 3:
             return cmd_theme_apply(argv[3])
+        if sub == "restore":
+            return cmd_theme_restore()
+        if sub == "dynamic":
+            light = "--light" in argv[3:]
+            w_args = [a for a in argv[3:] if not a.startswith("--")]
+            return cmd_theme_dynamic(w_args[0] if w_args else "", light_mode=light)
         if sub == "get":
             print(json.dumps(load_state()))
             return 0

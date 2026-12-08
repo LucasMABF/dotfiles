@@ -6,13 +6,18 @@ set -euo pipefail
 # Preserves all existing packages and desktop shell (Quickshell Dynamite).
 
 OFFICIAL_PKGS=(
-    # Etapa 02 — Base, kernel LTS fallback, Wayland Qt & Polkit/Keyring
+    # Etapa 02 — Base, kernel LTS fallback, Intel Vulkan, Wayland Qt & Polkit/Keyring
     linux-lts
+    vulkan-intel
     hyprpolkitagent
     gnome-keyring
     qt6-wayland
     qt5-wayland
     hypridle
+
+    # Etapa 07 — Cursor packaging helpers
+    xorg-xcursorgen
+    python-pillow
 
     # Etapa 03 — Audio, Brightness & Bluetooth GUI helper
     pipewire-alsa

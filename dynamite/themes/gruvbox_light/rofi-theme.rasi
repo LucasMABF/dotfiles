@@ -1,0 +1,21 @@
+/* Generated from gruvbox_light/theme.json — Dynamite Desktop */
+* {
+  bg0     : #f2e5bc;
+  bg1     : #fbf1c7;
+  bg2     : #d5c4a1;
+  bg3     : #bdae93;
+
+  fg0     : #3c3836;
+  fg1     : #504945;
+  fg2     : #504945;
+
+  red     : #9d0006;
+  green   : #79740e;
+  yellow  : #b57614;
+  blue    : #af3a03;
+  magenta : #076678;
+  cyan    : #076678;
+
+  accent  : #af3a03;
+  urgent  : #b57614;
+}

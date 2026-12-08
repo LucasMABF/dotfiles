@@ -1,0 +1,1 @@
+/tmp/mic_test_etapa03.wav: RIFF (little-endian) data, WAVE audio, Microsoft PCM, 16 bit, stereo 48000 Hz

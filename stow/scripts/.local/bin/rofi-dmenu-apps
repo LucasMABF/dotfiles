@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""
+rofi-dmenu-apps — Safe .desktop application launcher built on `rofi -dmenu`.
+Parses standard XDG .desktop entries (system, Flatpak, and user), displays icons
+and descriptions in Rofi dmenu mode, and launches the chosen application via
+subprocess + uwsm-app WITHOUT shell `eval`.
+"""
+
+from __future__ import annotations
+
+import configparser
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+FIELD_CODE_RE = re.compile(r"%[fFuUdDnNickvm]")
+
+
+def desktop_search_dirs() -> list[Path]:
+    home = Path.home()
+    xdg_data_home = Path(os.environ.get("XDG_DATA_HOME", home / ".local/share"))
+    raw_data_dirs = os.environ.get(
+        "XDG_DATA_DIRS",
+        "/usr/local/share:/usr/share:/var/lib/flatpak/exports/share",
+    )
+    dirs: list[Path] = [
+        xdg_data_home / "applications",
+        xdg_data_home / "flatpak/exports/share/applications",
+    ]
+    for part in raw_data_dirs.split(":"):
+        if part.strip():
+            dirs.append(Path(part.strip()) / "applications")
+    # Deduplicate preserving priority (user overrides system)
+    seen: set[Path] = set()
+    out: list[Path] = []
+    for d in dirs:
+        rp = d.resolve() if d.exists() else d
+        if rp not in seen and d.is_dir():
+            seen.add(rp)
+            out.append(d)
+    return out
+
+
+def clean_exec(exec_str: str, name: str, icon: str, desktop_path: Path) -> list[str]:
+    expanded = exec_str.replace("%c", name)
+    if icon:
+        expanded = expanded.replace("%i", f"--icon {shlex.quote(icon)}")
+    else:
+        expanded = expanded.replace("%i", "")
+    expanded = expanded.replace("%k", shlex.quote(str(desktop_path)))
+    expanded = FIELD_CODE_RE.sub("", expanded).replace("%%", "%").strip()
+    return [tok for tok in shlex.split(expanded) if tok]
+
+
+def collect_apps() -> list[dict[str, object]]:
+    seen_ids: set[str] = set()
+    apps: list[dict[str, object]] = []
+    current_desktops = set(filter(None, os.environ.get("XDG_CURRENT_DESKTOP", "Hyprland").split(":")))
+
+    for base_dir in desktop_search_dirs():
+        for dfile in sorted(base_dir.rglob("*.desktop")):
+            rel_id = str(dfile.relative_to(base_dir)).replace(os.sep, "-")
+            if rel_id in seen_ids:
+                continue
+            seen_ids.add(rel_id)
+
+            cp = configparser.ConfigParser(interpolation=None, strict=False)
+            try:
+                cp.read(dfile, encoding="utf-8")
+            except Exception:
+                continue
+            if "Desktop Entry" not in cp:
+                continue
+            sec = cp["Desktop Entry"]
+            if sec.get("Type", "Application") != "Application":
+                continue
+            if sec.get("NoDisplay", "false").lower() == "true" or sec.get("Hidden", "false").lower() == "true":
+                continue
+
+            only_in = {x.strip() for x in sec.get("OnlyShowIn", "").split(";") if x.strip()}
+            not_in = {x.strip() for x in sec.get("NotShowIn", "").split(";") if x.strip()}
+            if only_in and current_desktops and not (only_in & current_desktops):
+                continue
+            if not_in and (not_in & current_desktops):
+                continue
+
+            try_exec = sec.get("TryExec", "").strip()
+            if try_exec and not (os.path.isabs(try_exec) and os.access(try_exec, os.X_OK)) and not shutil.which(try_exec):
+                continue
+
+            name = sec.get("Name", "").strip()
+            exec_raw = sec.get("Exec", "").strip()
+            if not name or not exec_raw:
+                continue
+
+            icon = sec.get("Icon", "").strip()
+            comment = sec.get("GenericName", "").strip() or sec.get("Comment", "").strip()
+            terminal = sec.get("Terminal", "false").lower() == "true"
+            try:
+                argv = clean_exec(exec_raw, name, icon, dfile)
+            except ValueError:
+                continue
+            if not argv:
+                continue
+
+            apps.append(
+                {
+                    "id": rel_id,
+                    "name": name,
+                    "comment": comment,
+                    "icon": icon,
+                    "terminal": terminal,
+                    "argv": argv,
+                }
+            )
+
+    apps.sort(key=lambda a: str(a["name"]).casefold())
+    return apps
+
+
+def main() -> int:
+    if "--list-only" in sys.argv:
+        for app in collect_apps():
+            print(f"{app['name']}\t{app['id']}\t{' '.join(app['argv'])}")
+        return 0
+
+    apps = collect_apps()
+    if not apps:
+        return 1
+
+    rofi_lines: list[str] = []
+    for idx, app in enumerate(apps):
+        label = str(app["name"])
+        if app["comment"]:
+            label = f"{label}  —  {app['comment']}"
+        icon = str(app["icon"])
+        if icon:
+            rofi_lines.append(f"{label}\0icon\x1f{icon}\x1finfo\x1f{idx}")
+        else:
+            rofi_lines.append(f"{label}\0info\x1f{idx}")
+
+    payload = "\n".join(rofi_lines)
+    proc = subprocess.run(
+        ["rofi", "-dmenu", "-i", "-show-icons", "-p", "Apps", "-format", "i"],
+        input=payload,
+        text=True,
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        return 0
+
+    sel = proc.stdout.strip()
+    if not sel.isdigit():
+        return 0
+    chosen = apps[int(sel)]
+    argv = list(chosen["argv"])  # type: ignore[arg-type]
+    if chosen["terminal"]:
+        term = shutil.which("kitty") or "kitty"
+        argv = [term, "-e", *argv]
+
+    if shutil.which("uwsm-app"):
+        argv = ["uwsm-app", "--", *argv]
+
+    subprocess.Popen(
+        argv,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

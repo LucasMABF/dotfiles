@@ -1,0 +1,22 @@
+{
+  "left_ptr": {
+    "width": 96,
+    "height": 96,
+    "xhot": 20,
+    "yhot": 6,
+    "before40_hot": [
+      8,
+      2
+    ]
+  },
+  "hand2": {
+    "width": 64,
+    "height": 64,
+    "xhot": 20,
+    "yhot": 6,
+    "before32_hot": [
+      10,
+      3
+    ]
+  }
+}

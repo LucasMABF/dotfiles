@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# clipboard-clear — Clears active Wayland clipboard and persistent cliphist history.
+
+wl-copy --clear 2>/dev/null || true
+wl-copy --primary --clear 2>/dev/null || true
+if command -v cliphist >/dev/null 2>&1; then
+    cliphist wipe 2>/dev/null || true
+fi
+notify-send "Clipboard limpo" "Área de transferência e histórico do cliphist foram apagados." 2>/dev/null || true

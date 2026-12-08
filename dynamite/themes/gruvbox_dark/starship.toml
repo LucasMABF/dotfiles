@@ -1,0 +1,79 @@
+# Generated from gruvbox_dark/theme.json — Dynamite Desktop
+"$schema" = 'https://starship.rs/config-schema.json'
+
+add_newline = true
+command_timeout = 800
+
+format = """
+$directory$git_branch$git_status$nodejs$python$rust$golang$nix_shell$cmd_duration$line_break$status$character"""
+
+[directory]
+style = "bold #fe8019"
+format = "[$path]($style) "
+truncation_length = 4
+truncation_symbol = "…/"
+read_only = " 󰌾"
+read_only_style = "#fabd2f"
+
+[git_branch]
+symbol = " "
+style = "#bdae93"
+format = "[on](fg:#504945) [$symbol$branch]($style) "
+
+[git_status]
+style = "#fabd2f"
+format = '([$all_status$ahead_behind]($style) )'
+conflicted = "="
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇕⇡${ahead_count}⇣${behind_count}"
+untracked = "?"
+stashed = "*"
+modified = "!"
+staged = "+"
+renamed = "»"
+deleted = "✘"
+
+[cmd_duration]
+min_time = 2000
+style = "#fabd2f"
+format = "[󱎫 $duration]($style) "
+
+[status]
+disabled = false
+style = "bold #fb4934"
+format = "[$status]($style) "
+
+[character]
+success_symbol = "[❯](bold #fe8019)"
+error_symbol = "[❯](bold #fb4934)"
+vimcmd_symbol = "[❮](bold #b8bb26)"
+
+[nodejs]
+symbol = " "
+style = "#b8bb26"
+format = "[$symbol($version)]($style) "
+detect_files = ["package.json", ".node-version", ".nvmrc"]
+detect_folders = []
+
+[python]
+symbol = " "
+style = "#fabd2f"
+format = "[$symbol(${virtualenv} )($version)]($style) "
+detect_files = ["pyproject.toml", "requirements.txt", ".python-version", "Pipfile"]
+detect_extensions = []
+
+[rust]
+symbol = "󱘗 "
+style = "#fb4934"
+format = "[$symbol($version)]($style) "
+
+[golang]
+symbol = " "
+style = "#fabd2f"
+format = "[$symbol($version)]($style) "
+
+[nix_shell]
+symbol = "󱄅 "
+style = "#fabd2f"
+format = "[$symbol$state]($style) "

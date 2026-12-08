@@ -1,6 +1,116 @@
 {
   "themes": [
     {
+      "id": "nord",
+      "name": "Nord",
+      "subtitle": "Ártica suave Frost e Aurora",
+      "defaultWallpaper": "mojave.png",
+      "colors": {
+        "bg": "#242933",
+        "surface": "#2e3440",
+        "surfaceAlt": "#3b4252",
+        "surfaceHover": "#434c5e",
+        "border": "#4c566a",
+        "text": "#eceff4",
+        "textSecondary": "#d8dee9",
+        "accent": "#88c0d0",
+        "accentSecondary": "#81a1c1",
+        "accentMuted": "#344958",
+        "accentText": "#242933",
+        "error": "#bf616a",
+        "warning": "#ebcb8b",
+        "success": "#a3be8c"
+      }
+    },
+    {
+      "id": "catppuccin_mocha",
+      "name": "Catppuccin Mocha",
+      "subtitle": "Pastel escuro aconchegante (Mauve & Lavender)",
+      "defaultWallpaper": "astronaut.png",
+      "colors": {
+        "bg": "#11111b",
+        "surface": "#1e1e2e",
+        "surfaceAlt": "#181825",
+        "surfaceHover": "#313244",
+        "border": "#45475a",
+        "text": "#cdd6f4",
+        "textSecondary": "#a6adc8",
+        "accent": "#cba6f7",
+        "accentSecondary": "#89b4fa",
+        "accentMuted": "#3b3252",
+        "accentText": "#11111b",
+        "error": "#f38ba8",
+        "warning": "#f9e2af",
+        "success": "#a6e3a1"
+      }
+    },
+    {
+      "id": "catppuccin_latte",
+      "name": "Catppuccin Latte",
+      "subtitle": "Pastel claro luminoso e legível",
+      "defaultWallpaper": "mojave.png",
+      "colors": {
+        "bg": "#dce0e8",
+        "surface": "#eff1f5",
+        "surfaceAlt": "#e6e9ef",
+        "surfaceHover": "#ccd0da",
+        "border": "#bcc0cc",
+        "text": "#4c4f69",
+        "textSecondary": "#5c5f77",
+        "accent": "#8839ef",
+        "accentSecondary": "#1e66f5",
+        "accentMuted": "#dcd3f2",
+        "accentText": "#eff1f5",
+        "error": "#d20f39",
+        "warning": "#df8e1d",
+        "success": "#40a02b"
+      }
+    },
+    {
+      "id": "gruvbox_dark",
+      "name": "Gruvbox Dark",
+      "subtitle": "Retrô quente de alto contraste (Escuro)",
+      "defaultWallpaper": "lofi_cafe.jpg",
+      "colors": {
+        "bg": "#1d2021",
+        "surface": "#282828",
+        "surfaceAlt": "#32302f",
+        "surfaceHover": "#3c3836",
+        "border": "#504945",
+        "text": "#ebdbb2",
+        "textSecondary": "#bdae93",
+        "accent": "#fe8019",
+        "accentSecondary": "#fabd2f",
+        "accentMuted": "#523b26",
+        "accentText": "#1d2021",
+        "error": "#fb4934",
+        "warning": "#fabd2f",
+        "success": "#b8bb26"
+      }
+    },
+    {
+      "id": "gruvbox_light",
+      "name": "Gruvbox Light",
+      "subtitle": "Papel creme quente (Claro)",
+      "defaultWallpaper": "lofi_cafe.jpg",
+      "colors": {
+        "bg": "#f2e5bc",
+        "surface": "#fbf1c7",
+        "surfaceAlt": "#ebdbb2",
+        "surfaceHover": "#d5c4a1",
+        "border": "#bdae93",
+        "text": "#3c3836",
+        "textSecondary": "#504945",
+        "accent": "#af3a03",
+        "accentSecondary": "#076678",
+        "accentMuted": "#e6cfb0",
+        "accentText": "#fbf1c7",
+        "error": "#9d0006",
+        "warning": "#b57614",
+        "success": "#79740e"
+      }
+    },
+    {
       "id": "sapphire",
       "name": "Sapphire",
       "subtitle": "Escura com destaque azul",
@@ -130,28 +240,6 @@
         "error": "#f38ba8",
         "warning": "#f9e2af",
         "success": "#a6e3a1"
-      }
-    },
-    {
-      "id": "nord",
-      "name": "Nord",
-      "subtitle": "Ártica suave Frost e Aurora",
-      "defaultWallpaper": "mojave.png",
-      "colors": {
-        "bg": "#242933",
-        "surface": "#2e3440",
-        "surfaceAlt": "#3b4252",
-        "surfaceHover": "#434c5e",
-        "border": "#4c566a",
-        "text": "#eceff4",
-        "textSecondary": "#d8dee9",
-        "accent": "#88c0d0",
-        "accentSecondary": "#81a1c1",
-        "accentMuted": "#344958",
-        "accentText": "#242933",
-        "error": "#bf616a",
-        "warning": "#ebcb8b",
-        "success": "#a3be8c"
       }
     }
   ]

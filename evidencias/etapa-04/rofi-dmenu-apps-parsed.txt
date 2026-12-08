@@ -1,0 +1,26 @@
+Advanced Network Configuration	nm-connection-editor.desktop	nm-connection-editor
+Antigravity	antigravity.desktop	/home/dan/.local/bin/antigravity --ozone-platform=wayland --enable-wayland-ime
+btop++	btop.desktop	btop
+Discord	discord.desktop	/usr/bin/discord --url --
+Fcitx 5 Configuration	fcitx5-configtool.desktop	/usr/bin/fcitx5-configtool
+Files	org.gnome.Nautilus.desktop	nautilus --new-window
+Google Chrome	google-chrome.desktop	/home/dan/.local/bin/google-chrome-stable
+GTK Settings	nwg-look.desktop	nwg-look
+Hardware Locality lstopo	lstopo.desktop	lstopo
+kitty	kitty.desktop	kitty
+mpv Media Player	mpv.desktop	mpv --player-operation-mode=pseudo-gui --
+Neovim	nvim.desktop	nvim
+Qt V4L2 test Utility	qv4l2.desktop	qv4l2
+Qt V4L2 video capture utility	qvidcap.desktop	qvidcap
+Rofi	rofi.desktop	rofi -show
+Rofi Theme Selector	rofi-theme-selector.desktop	rofi-theme-selector
+Settings	dynamite-settings.desktop	/home/dan/.local/bin/dynamite-settings
+Spotify (Launcher)	spotify-launcher.desktop	spotify-launcher
+Sunshine	dev.lizardbyte.app.Sunshine.desktop	/usr/bin/env systemctl start --u app-dev.lizardbyte.app.Sunshine
+uuctl	uuctl.desktop	uuctl
+Vim	vim.desktop	vim
+Volume Control	org.pulseaudio.pavucontrol.desktop	pavucontrol
+xgps	xgps.desktop	xgps
+xgpsspeed	xgpsspeed.desktop	xgpsspeed
+Zathura	org.pwmt.zathura.desktop	zathura
+Zen Browser	zen-browser.desktop	/home/dan/.local/bin/zen-browser

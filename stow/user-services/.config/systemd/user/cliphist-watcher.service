@@ -1,0 +1,14 @@
+[Unit]
+Description=Wayland Clipboard History Watcher with Secret Filter (cliphist)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStartPre=-/usr/bin/pkill -f "wl-paste --type text --watch cliphist store"
+ExecStart=/usr/bin/wl-paste --type text --watch /home/dan/arch_dotfiles/scripts/cliphist-store-safe.sh
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

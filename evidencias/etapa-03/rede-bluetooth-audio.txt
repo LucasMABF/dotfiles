@@ -1,0 +1,109 @@
+=== ETAPA 03: REDE, BLUETOOTH E ÁUDIO PIPEWIRE/WIREPLUMBER ===
+2026-12-08T18:25:45-03:00
+--- Serviços ---
+active
+active
+active
+active
+active
+--- Verificação contra serviços de áudio concorrentes ---
+OK: Verificado sem pulseaudio/jackd concorrente em execução.
+--- NetworkManager (SSID/IP sanitizados) ---
+STATE      CONNECTIVITY  WIFI-HW  WIFI     WWAN-HW  WWAN     METERED      
+connected  full          enabled  enabled  missing  enabled  no (guessed) 
+DEVICE           TYPE      STATE                  
+wlp58s0          wifi      connected              
+lo               loopback  connected (externally) 
+p2p-dev-wlp58s0  wifi-p2p  disconnected           
+tailscale0       tun       unmanaged              
+--- Bluetooth ---
+Controller XX:XX:XX:XX:XX:XX (public)
+	Manufacturer: 0x001d (29)
+	Version: 0x08 (8)
+	Name: archlinux
+	Alias: archlinux
+	Class: 0x006c010c (7078156)
+	Powered: yes
+	PowerState: on
+	Discoverable: no
+	DiscoverableTimeout: 0x000000b4 (180)
+	Pairable: no
+	UUID: A/V Remote Control        (0000110e-0000-1000-8000-00805f9b34fb)
+	UUID: Handsfree Audio Gateway   (0000111f-0000-1000-8000-00805f9b34fb)
+	UUID: PnP Information           (00001200-0000-1000-8000-00805f9b34fb)
+	UUID: Audio Sink                (0000110b-0000-1000-8000-00805f9b34fb)
+	UUID: Audio Source              (0000110a-0000-1000-8000-00805f9b34fb)
+	UUID: A/V Remote Control Target (0000110c-0000-1000-8000-00805f9b34fb)
+	UUID: Generic Access Profile    (00001800-0000-1000-8000-00805f9b34fb)
+	UUID: Generic Attribute Profile (00001801-0000-1000-8000-00805f9b34fb)
+	UUID: Device Information        (0000180a-0000-1000-8000-00805f9b34fb)
+	UUID: Vendor specific           (03b80e5a-ede8-4b33-a751-6ce34ec4c700)
+	UUID: Handsfree                 (0000111e-0000-1000-8000-00805f9b34fb)
+	Modalias: usb:v1D6Bp0246d0558
+	Discovering: no
+	Roles: central
+	Roles: peripheral
+Advertising Features:
+	ActiveInstances: 0x00 (0)
+	SupportedInstances: 0x05 (5)
+	SupportedIncludes: tx-power
+	SupportedIncludes: appearance
+	SupportedIncludes: local-name
+	SupportedCapabilities.MaxAdvLen: 0x1f (31)
+	SupportedCapabilities.MaxScnRspLen: 0x1f (31)
+--- PipeWire / WirePlumber (wpctl status) ---
+PipeWire 'pipewire-0' [1.6.12, dan@archlinux, cookie:3581720138]
+ └─ Clients:
+        32. xdg-desktop-portal                  [1.6.12, dan@archlinux, pid:841]
+        33. WirePlumber                         [1.6.12, dan@archlinux, pid:955]
+        39. xdg-desktop-portal-hyprland         [1.6.12, dan@archlinux, pid:965]
+        43. WirePlumber [client]                [1.6.12, dan@archlinux, pid:955]
+        61. quickshell                          [1.6.12, dan@archlinux, pid:943]
+        64. pipewire                            [1.6.12, dan@archlinux, pid:6083]
+        65. cava                                [1.6.12, dan@archlinux, pid:19083]
+        66. Antigravity                         [1.6.12, dan@archlinux, pid:14290]
+        72. Spotify                             [1.6.12, dan@archlinux, pid:17960]
+        80. wpctl                               [1.6.12, dan@archlinux, pid:21785]
+
+Audio
+ ├─ Devices:
+ │      47. Built-in Audio                      [alsa]
+ │  
+ ├─ Sinks:
+ │  *   53. Built-in Audio Analog Stereo        [vol: 0.60]
+ │  
+ ├─ Sources:
+ │  *   54. Built-in Audio Analog Stereo        [vol: 1.00]
+ │  
+ ├─ Filters:
+ │  
+ └─ Streams:
+        69. cava                                                        
+             68. monitor_FL     
+             70. input_FR        < ALC3246 Analog:monitor_FR	[active]
+             74. input_FL        < ALC3246 Analog:monitor_FL	[active]
+             76. monitor_FR     
+        75. Spotify                                                     
+             73. output_FR       > ALC3246 Analog:playback_FR	[active]
+             78. output_FL       > ALC3246 Analog:playback_FL	[active]
+
+Video
+ ├─ Devices:
+ │      48. Integrated_Webcam_HD                [v4l2]
+ │      52. Integrated_Webcam_HD                [v4l2]
+ │  
+ ├─ Sinks:
+ │  
+ ├─ Sources:
+ │  *   62. Integrated_Webcam_HD (V4L2)        
+ │  
+ ├─ Filters:
+ │  
+ └─ Streams:
+
+Settings
+ └─ Default Configured Devices:
+         0. Audio/Sink    sink-sunshine-stereo
+--- Volume padrão Sink & Source ---
+Volume: 0.60
+Volume: 1.00

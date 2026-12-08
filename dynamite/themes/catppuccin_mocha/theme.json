@@ -1,0 +1,80 @@
+{
+  "id": "catppuccin_mocha",
+  "name": "Catppuccin Mocha",
+  "subtitle": "Pastel escuro aconchegante (Mauve & Lavender)",
+  "mode": "dark",
+  "defaultWallpaper": "astronaut.png",
+  "colors": {
+    "bg": "#11111b",
+    "surface": "#1e1e2e",
+    "surfaceAlt": "#181825",
+    "surfaceHover": "#313244",
+    "border": "#45475a",
+    "text": "#cdd6f4",
+    "textSecondary": "#a6adc8",
+    "accent": "#cba6f7",
+    "accentSecondary": "#89b4fa",
+    "accentMuted": "#3b3252",
+    "accentText": "#11111b",
+    "error": "#f38ba8",
+    "warning": "#f9e2af",
+    "success": "#a6e3a1"
+  },
+  "typography": {
+    "uiFont": "Inter",
+    "monoFont": "JetBrainsMono Nerd Font Mono",
+    "baseSize": 13,
+    "monoSize": 13
+  },
+  "metrics": {
+    "radiusSmall": 8,
+    "radiusMedium": 14,
+    "radiusLarge": 24,
+    "radiusPill": 999,
+    "spacing": 10,
+    "padding": 14,
+    "borderWidth": 2,
+    "gapsIn": 5,
+    "gapsOut": 14
+  },
+  "animation": {
+    "bounce": 0.35,
+    "spring": 4.2,
+    "damping": 0.72,
+    "durationFast": 140,
+    "durationMed": 220
+  },
+  "gtk": {
+    "theme": "Adwaita-dark",
+    "iconTheme": "Papirus-Dark",
+    "cursorTheme": "Bibata-Modern-Ice",
+    "cursorSize": 19
+  },
+  "terminal": {
+    "background": "#1e1e2e",
+    "foreground": "#cdd6f4",
+    "selectionBg": "#45475a",
+    "selectionFg": "#cdd6f4",
+    "cursor": "#f5e0dc",
+    "cursorText": "#1e1e2e",
+    "url": "#f5e0dc",
+    "ansi": [
+      "#45475a",
+      "#f38ba8",
+      "#a6e3a1",
+      "#f9e2af",
+      "#89b4fa",
+      "#f5c2e7",
+      "#94e2d5",
+      "#bac2de",
+      "#585b70",
+      "#f38ba8",
+      "#a6e3a1",
+      "#f9e2af",
+      "#89b4fa",
+      "#f5c2e7",
+      "#94e2d5",
+      "#a6adc8"
+    ]
+  }
+}

@@ -28,10 +28,21 @@ if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" && -d "$XDG_RUNTIME_DIR/hypr" ]]; th
     done
 fi
 
-# Ensure user-space notify-send wrapper is linked when system libnotify is absent
-if [[ ! -x /usr/bin/notify-send && -x "$HOME/dotfiles/scripts/notify-send" ]]; then
+# Ensure user-space notify-send wrapper exists only if neither system binary nor Stow symlink is present
+if [[ ! -e "$HOME/.local/bin/notify-send" && ! -x /usr/bin/notify-send && -x "$HOME/dotfiles/scripts/notify-send" ]]; then
     mkdir -p "$HOME/.local/bin"
-    ln -sfn ../../dotfiles/scripts/notify-send "$HOME/.local/bin/notify-send"
+    ln -s "../../arch_dotfiles/stow/scripts/.local/bin/notify-send" "$HOME/.local/bin/notify-send"
+fi
+
+# Ensure single Polkit authentication agent and GNOME Keyring secrets component (when installed)
+if systemctl --user list-unit-files hyprpolkitagent.service >/dev/null 2>&1; then
+    systemctl --user start --no-block hyprpolkitagent.service 2>/dev/null || true
+elif [[ -x /usr/lib/hyprpolkitagent/hyprpolkitagent ]]; then
+    pgrep -x hyprpolkitagent >/dev/null || (/usr/lib/hyprpolkitagent/hyprpolkitagent >/dev/null 2>&1 &)
+fi
+
+if command -v gnome-keyring-daemon >/dev/null 2>&1; then
+    pgrep -x gnome-keyring-d >/dev/null || (gnome-keyring-daemon --start --components=secrets >/dev/null 2>&1 || true)
 fi
 
 # 1. Stop conflicting status bar and notification daemons so NotificationServer owns org.freedesktop.Notifications
@@ -54,8 +65,11 @@ fi
 pgrep -x awww-daemon >/dev/null || (awww-daemon >/dev/null 2>&1 &)
 "$HOME/dotfiles/scripts/dynamite-ctl" wallpaper restore >/dev/null || true
 
-# 4. Ensure clipboard history watchers & headless Wayland IME (fcitx5 for ' + c -> ç in Electron/Wayland) are running
-pgrep -f "wl-paste --type text" >/dev/null || (wl-paste --type text --watch cliphist store >/dev/null 2>&1 &)
+# 4. Ensure clipboard history watchers (with critical-secret filter) & headless Wayland IME (fcitx5) are running
+pgrep -f "cliphist-store-safe.sh" >/dev/null || {
+    pkill -f "wl-paste --type text --watch cliphist store" 2>/dev/null || true
+    wl-paste --type text --watch "$HOME/dotfiles/scripts/cliphist-store-safe.sh" >/dev/null 2>&1 &
+}
 pgrep -f "wl-paste --type image" >/dev/null || (wl-paste --type image --watch cliphist store >/dev/null 2>&1 &)
 if command -v fcitx5 >/dev/null 2>&1; then
     pgrep -x fcitx5 >/dev/null || (fcitx5 -d --disable=classicui,notifications >/dev/null 2>&1 &)

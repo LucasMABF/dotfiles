@@ -1,0 +1,25 @@
+=== ETAPA 07: RELATÓRIO DE PROPORÇÃO E HOTSPOTS DO CURSOR (XCURSOR + HYPRCURSOR) ===
+Tema: Bibata-Modern-Ice (XCURSOR_SIZE=19 @ scale=2 -> bucket nominal 40px)
+Fator óptico left_ptr: 0.86 | Fator óptico hand2 (luva branca): 1.00
+Tamanhos nominais sincronizados (14): [16, 20, 22, 24, 28, 32, 40, 48, 56, 64, 72, 80, 88, 96]
+Hyprcursor compilado: True (56 arquivos .hlc)
+
+Comparação no bucket ativo (19px @ scale 2 -> 40px):
+  ANTES: left_ptr=40px (visual 30x36, hot=[8, 2]) vs hand2=32px ausente 40px (visual 25x29, hot=[10, 3])
+  DEPOIS: left_ptr=40px (visual 26x32, hot=(8,3)) vs hand2=40px (visual 32x36, hot=(12,4))
+
+Tabela completa por tamanho nominal:
+  nominal=16 | left_ptr visual=10x14 hot=( 4, 2) | hand2 visual=13x15 hot=( 5, 2)
+  nominal=20 | left_ptr visual=13x17 hot=( 5, 2) | hand2 visual=16x18 hot=( 6, 2)
+  nominal=22 | left_ptr visual=15x17 hot=( 5, 2) | hand2 visual=18x20 hot=( 7, 2)
+  nominal=24 | left_ptr visual=15x19 hot=( 5, 2) | hand2 visual=19x22 hot=( 8, 2)
+  nominal=28 | left_ptr visual=18x22 hot=( 6, 3) | hand2 visual=23x25 hot=( 9, 3)
+  nominal=32 | left_ptr visual=20x26 hot=( 7, 3) | hand2 visual=26x29 hot=(10, 3)
+  nominal=40 | left_ptr visual=26x32 hot=( 8, 3) | hand2 visual=32x36 hot=(12, 4)
+  nominal=48 | left_ptr visual=31x37 hot=(10, 4) | hand2 visual=38x44 hot=(15, 4)
+  nominal=56 | left_ptr visual=36x44 hot=(11, 4) | hand2 visual=45x51 hot=(18, 5)
+  nominal=64 | left_ptr visual=41x51 hot=(12, 4) | hand2 visual=50x58 hot=(20, 6)
+  nominal=72 | left_ptr visual=46x56 hot=(14, 5) | hand2 visual=57x65 hot=(22, 7)
+  nominal=80 | left_ptr visual=51x63 hot=(15, 5) | hand2 visual=64x73 hot=(25, 8)
+  nominal=88 | left_ptr visual=56x68 hot=(17, 6) | hand2 visual=70x79 hot=(28, 8)
+  nominal=96 | left_ptr visual=61x75 hot=(18, 6) | hand2 visual=76x87 hot=(30, 9)

@@ -1,0 +1,80 @@
+{
+  "id": "gruvbox_dark",
+  "name": "Gruvbox Dark",
+  "subtitle": "Retrô quente de alto contraste (Escuro)",
+  "mode": "dark",
+  "defaultWallpaper": "lofi_cafe.jpg",
+  "colors": {
+    "bg": "#1d2021",
+    "surface": "#282828",
+    "surfaceAlt": "#32302f",
+    "surfaceHover": "#3c3836",
+    "border": "#504945",
+    "text": "#ebdbb2",
+    "textSecondary": "#bdae93",
+    "accent": "#fe8019",
+    "accentSecondary": "#fabd2f",
+    "accentMuted": "#523b26",
+    "accentText": "#1d2021",
+    "error": "#fb4934",
+    "warning": "#fabd2f",
+    "success": "#b8bb26"
+  },
+  "typography": {
+    "uiFont": "Inter",
+    "monoFont": "JetBrainsMono Nerd Font Mono",
+    "baseSize": 13,
+    "monoSize": 13
+  },
+  "metrics": {
+    "radiusSmall": 8,
+    "radiusMedium": 14,
+    "radiusLarge": 24,
+    "radiusPill": 999,
+    "spacing": 10,
+    "padding": 14,
+    "borderWidth": 2,
+    "gapsIn": 5,
+    "gapsOut": 14
+  },
+  "animation": {
+    "bounce": 0.35,
+    "spring": 4.2,
+    "damping": 0.72,
+    "durationFast": 140,
+    "durationMed": 220
+  },
+  "gtk": {
+    "theme": "Adwaita-dark",
+    "iconTheme": "Papirus-Dark",
+    "cursorTheme": "Bibata-Modern-Ice",
+    "cursorSize": 19
+  },
+  "terminal": {
+    "background": "#282828",
+    "foreground": "#ebdbb2",
+    "selectionBg": "#504945",
+    "selectionFg": "#fbf1c7",
+    "cursor": "#fe8019",
+    "cursorText": "#282828",
+    "url": "#83a598",
+    "ansi": [
+      "#282828",
+      "#cc241d",
+      "#98971a",
+      "#d79921",
+      "#458588",
+      "#b16286",
+      "#689d6a",
+      "#a89984",
+      "#928374",
+      "#fb4934",
+      "#b8bb26",
+      "#fabd2f",
+      "#83a598",
+      "#d3869b",
+      "#8ec07c",
+      "#ebdbb2"
+    ]
+  }
+}

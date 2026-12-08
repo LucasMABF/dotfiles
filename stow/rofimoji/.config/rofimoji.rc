@@ -1,0 +1,7 @@
+action = [type, copy]
+selector = rofi
+clipboarder = wl-copy
+typer = wtype
+skin-tone = neutral
+prompt = Emoji
+max-recent = 10

@@ -40,7 +40,7 @@ return function(programs)
 
     -- Utilities & Session
     hl.bind(mainMod .. " + V",              hl.dsp.exec_cmd("cliphist list | rofi -dmenu | cliphist decode | wl-copy && wtype -M ctrl -P v -m ctrl"))
-    hl.bind(mainMod .. " + PERIOD",         hl.dsp.exec_cmd("rofi -modi nerdy -show nerdy"))
+    hl.bind(mainMod .. " + PERIOD",         hl.dsp.exec_cmd("/home/dan/dotfiles/scripts/emoji-picker.sh"))
     hl.bind(mainMod .. " + L",              hl.dsp.exec_cmd("pidof hyprlock >/dev/null || hyprlock"))
     hl.bind(mainMod .. " + SHIFT + L",      hl.dsp.exec_cmd("pidof hyprlock >/dev/null || hyprlock"))
     hl.bind(mainMod .. " + CTRL + ESCAPE",  hl.dsp.exec_cmd("uwsm stop"), { release = true })

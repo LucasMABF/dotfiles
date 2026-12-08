@@ -1,0 +1,80 @@
+{
+  "id": "catppuccin_latte",
+  "name": "Catppuccin Latte",
+  "subtitle": "Pastel claro luminoso e legível",
+  "mode": "light",
+  "defaultWallpaper": "mojave.png",
+  "colors": {
+    "bg": "#dce0e8",
+    "surface": "#eff1f5",
+    "surfaceAlt": "#e6e9ef",
+    "surfaceHover": "#ccd0da",
+    "border": "#bcc0cc",
+    "text": "#4c4f69",
+    "textSecondary": "#5c5f77",
+    "accent": "#8839ef",
+    "accentSecondary": "#1e66f5",
+    "accentMuted": "#dcd3f2",
+    "accentText": "#eff1f5",
+    "error": "#d20f39",
+    "warning": "#df8e1d",
+    "success": "#40a02b"
+  },
+  "typography": {
+    "uiFont": "Inter",
+    "monoFont": "JetBrainsMono Nerd Font Mono",
+    "baseSize": 13,
+    "monoSize": 13
+  },
+  "metrics": {
+    "radiusSmall": 8,
+    "radiusMedium": 14,
+    "radiusLarge": 24,
+    "radiusPill": 999,
+    "spacing": 10,
+    "padding": 14,
+    "borderWidth": 2,
+    "gapsIn": 5,
+    "gapsOut": 14
+  },
+  "animation": {
+    "bounce": 0.35,
+    "spring": 4.2,
+    "damping": 0.72,
+    "durationFast": 140,
+    "durationMed": 220
+  },
+  "gtk": {
+    "theme": "Adwaita",
+    "iconTheme": "Papirus-Light",
+    "cursorTheme": "Bibata-Modern-Ice",
+    "cursorSize": 19
+  },
+  "terminal": {
+    "background": "#eff1f5",
+    "foreground": "#4c4f69",
+    "selectionBg": "#acb0be",
+    "selectionFg": "#4c4f69",
+    "cursor": "#dc8a78",
+    "cursorText": "#eff1f5",
+    "url": "#1e66f5",
+    "ansi": [
+      "#5c5f77",
+      "#d20f39",
+      "#40a02b",
+      "#df8e1d",
+      "#1e66f5",
+      "#ea76cb",
+      "#179299",
+      "#acb0be",
+      "#6c6f85",
+      "#d20f39",
+      "#40a02b",
+      "#df8e1d",
+      "#1e66f5",
+      "#ea76cb",
+      "#179299",
+      "#bcc0cc"
+    ]
+  }
+}

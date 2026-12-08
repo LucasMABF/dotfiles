@@ -2,6 +2,7 @@ hypr
 quickshell
 kitty
 rofi
+rofimoji
 zsh
 fontconfig
 xcompose
@@ -9,3 +10,4 @@ fastfetch
 nvim
 user-services
 scripts
+cursor

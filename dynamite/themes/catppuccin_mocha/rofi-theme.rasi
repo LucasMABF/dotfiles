@@ -1,0 +1,21 @@
+/* Generated from catppuccin_mocha/theme.json — Dynamite Desktop */
+* {
+  bg0     : #11111b;
+  bg1     : #1e1e2e;
+  bg2     : #313244;
+  bg3     : #45475a;
+
+  fg0     : #cdd6f4;
+  fg1     : #a6adc8;
+  fg2     : #a6adc8;
+
+  red     : #f38ba8;
+  green   : #a6e3a1;
+  yellow  : #f9e2af;
+  blue    : #cba6f7;
+  magenta : #89b4fa;
+  cyan    : #89b4fa;
+
+  accent  : #cba6f7;
+  urgent  : #f9e2af;
+}
