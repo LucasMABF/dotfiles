@@ -39,6 +39,10 @@ ShellRoot {
             ShellState.toggleState("expanded", "");
             return ShellState.current;
         }
+        function network(tab: string): string {
+            ShellState.openState("network", tab === "bluetooth" ? "bluetooth" : "wifi");
+            return ShellState.current + ":" + ShellState.networkTab;
+        }
         function home(): string {
             ShellState.toggleState("home", "");
             return ShellState.current;
@@ -127,6 +131,28 @@ ShellRoot {
                 players: MediaService.playerCount,
                 popupOpen: ShellState.mediaPopupOpen,
                 vinylAngle: Math.round(MediaService.vinylAngle * 10) / 10
+            });
+        }
+    }
+
+    IpcHandler {
+        target: "net"
+        // Known / open networks connect, secured new ones open the password prompt
+        function wifiConnect(ssid: string): string {
+            ShellState.openState("network", "wifi");
+            NetworkBluetoothService.connectWifi(ssid);
+            return NetworkBluetoothService.wifiPasswordFor.length > 0 ? "password-required" : "connecting";
+        }
+        function status(): string {
+            const S = NetworkBluetoothService;
+            return JSON.stringify({
+                wifi: { available: S.wifiAvailable, enabled: S.wifiEnabled, ssid: S.wifiSsid, signal: S.wifiSignal,
+                        scanning: S.wifiScanning, networks: S.wifiNetworks.map(n => n.ssid + "|" + n.signal + "|" + n.security + (n.known ? "|known" : "")),
+                        passwordFor: S.wifiPasswordFor, error: S.wifiError },
+                bluetooth: { available: S.btAvailable, enabled: S.btEnabled, scanning: S.btScanning,
+                        devices: S.btDevices.map(d => d.name + "|" + d.mac + (d.paired ? "|paired" : "") + (d.connected ? "|connected" : "")
+                                                  + (d.batteryAvailable ? "|bat " + d.battery : "")) },
+                ethernet: S.ethernetConnected
             });
         }
     }
