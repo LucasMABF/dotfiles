@@ -25,6 +25,9 @@ Singleton {
     // (re)start fall back to the foreign-toplevel protocol's activated window, then to the
     // toplevel Hyprland reports with focusHistoryID 0.
     readonly property string currentApp: {
+        try { return root.resolveApp(); } catch (e) { return ""; }
+    }
+    function resolveApp() {
         const t = activeToplevel;
         if (t) {
             if (t.wayland && t.wayland.appId) return String(t.wayland.appId);

@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""
+dynamite-display — monitor configuration backend for the Dynamite Display panel.
+
+Flow (nothing is persisted until the user confirms):
+  apply '<json>'   snapshot every output, apply the request live (hyprctl eval hl.monitor),
+                   start a detached watchdog and return a trial token
+  confirm <token>  keep it: merge into $XDG_STATE_HOME/dynamite/current/monitors.lua
+                   (loaded by hyprland.lua after its own monitor rules) and end the trial
+  revert           restore the snapshot now
+  watchdog <token> <seconds>   (internal) revert unless confirmed before the deadline
+  list             outputs with advertised modes, valid scales and the trial state
+
+Request JSON: {"output": "eDP-1", "mode": "3200x1800@59.98", "scale": 2,
+               "position": [0, 0], "transform": 0, "enabled": true}
+Only modes the output advertises are accepted; names come from Hyprland itself.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+HOME = Path.home()
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "dynamite"
+TRIAL_FILE = STATE_DIR / "display-trial.json"
+OVERRIDES_LUA = STATE_DIR / "current" / "monitors.lua"
+OVERRIDES_JSON = STATE_DIR / "monitors.json"
+DEFAULT_TIMEOUT = 15
+
+SCALE_CANDIDATES = [1.0, 1.066667, 1.2, 1.25, 1.333333, 1.5, 1.6, 1.666667, 1.75, 1.8, 2.0, 2.133333,
+                    2.25, 2.4, 2.5, 2.666667, 3.0]
+OUTPUT_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,64}$")
+MODE_RE = re.compile(r"^(\d{2,5})x(\d{2,5})@(\d{1,3}(?:\.\d{1,3})?)$")
+
+
+# ── pure helpers (unit-tested) ──────────────────────────────────────────────
+
+def parse_mode(mode: str) -> tuple[int, int, float] | None:
+    m = MODE_RE.match(str(mode).replace("Hz", ""))
+    if not m:
+        return None
+    return int(m.group(1)), int(m.group(2)), float(m.group(3))
+
+
+def mode_key(w: int, h: int, hz: float) -> str:
+    return f"{w}x{h}@{hz:.2f}"
+
+
+def advertised_modes(mon: dict[str, Any]) -> list[str]:
+    out = []
+    for m in mon.get("availableModes") or []:
+        p = parse_mode(m)
+        if p:
+            k = mode_key(*p)
+            if k not in out:
+                out.append(k)
+    return out
+
+
+def valid_scales(w: int, h: int) -> list[float]:
+    """Scales that give an integer logical size (what Hyprland accepts without adjusting)."""
+    res = []
+    for s in SCALE_CANDIDATES:
+        lw, lh = w / s, h / s
+        if abs(lw - round(lw)) < 0.01 and abs(lh - round(lh)) < 0.01:
+            res.append(round(s, 6))
+    return res or [1.0]
+
+
+def current_entry(mon: dict[str, Any]) -> dict[str, Any]:
+    """hyprctl monitor object → request-shaped entry (used for snapshots)."""
+    return {
+        "output": mon["name"],
+        "mode": mode_key(int(mon["width"]), int(mon["height"]), float(mon["refreshRate"])),
+        "scale": round(float(mon["scale"]), 6),
+        "position": [int(mon["x"]), int(mon["y"])],
+        "transform": int(mon.get("transform", 0)),
+        "enabled": not bool(mon.get("disabled", False)),
+        "mirror": mon.get("mirrorOf", "none") not in ("none", "", None),
+    }
+
+
+def validate(req: dict[str, Any], monitors: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, str]:
+    name = str(req.get("output", ""))
+    if not OUTPUT_RE.match(name):
+        return None, "invalid output name"
+    mon = next((m for m in monitors if m.get("name") == name), None)
+    if mon is None:
+        return None, f"output {name} is not connected"
+    if mon.get("mirrorOf", "none") not in ("none", "", None):
+        return None, f"{name} mirrors another output; change the source instead"
+    enabled = bool(req.get("enabled", True))
+    if not enabled:
+        others = [m for m in monitors if m.get("name") != name and not m.get("disabled")
+                  and m.get("mirrorOf", "none") in ("none", "", None)]
+        if not others:
+            return None, "cannot disable the only active output"
+        return {"output": name, "enabled": False}, ""
+    p = parse_mode(req.get("mode", ""))
+    if not p:
+        return None, "invalid mode"
+    key = mode_key(*p)
+    modes = advertised_modes(mon)
+    if key not in modes:
+        return None, f"mode {key} is not advertised by {name}"
+    try:
+        scale = round(float(req.get("scale", 1)), 6)
+    except (TypeError, ValueError):
+        return None, "invalid scale"
+    w, h, _ = p
+    if not any(abs(scale - s) < 1e-4 for s in valid_scales(w, h)):
+        return None, f"scale {scale} does not give an integer logical size for {w}x{h}"
+    pos = req.get("position", [0, 0])
+    try:
+        x, y = int(pos[0]), int(pos[1])
+    except (TypeError, ValueError, IndexError):
+        return None, "invalid position"
+    if abs(x) > 100000 or abs(y) > 100000:
+        return None, "position out of range"
+    try:
+        tr = int(req.get("transform", 0))
+    except (TypeError, ValueError):
+        return None, "invalid transform"
+    if tr < 0 or tr > 7:
+        return None, "transform must be 0..7"
+    return {"output": name, "mode": key, "scale": scale, "position": [x, y], "transform": tr, "enabled": True}, ""
+
+
+def lua_spec(e: dict[str, Any]) -> str:
+    """Entry → hl.monitor{...} Lua table literal (values are validated before reaching here)."""
+    if not e.get("enabled", True):
+        return '{ output = "%s", disabled = true }' % e["output"]
+    scale = ("%.6f" % e["scale"]).rstrip("0").rstrip(".")
+    return ('{ output = "%s", mode = "%s", position = "%dx%d", scale = %s, transform = %d }'
+            % (e["output"], e["mode"], e["position"][0], e["position"][1], scale, e["transform"]))
+
+
+def merge_overrides(existing: list[dict[str, Any]], entry: dict[str, Any]) -> list[dict[str, Any]]:
+    out = [e for e in existing if e.get("output") != entry["output"]]
+    out.append(entry)
+    out.sort(key=lambda e: e["output"])
+    return out
+
+
+def render_overrides_lua(entries: list[dict[str, Any]]) -> str:
+    lines = [
+        "-- Generated by dynamite-display (Dynamite Display panel). Confirmed changes only.",
+        "-- Delete this file (or run `dynamite-display reset`) to go back to hyprland.lua defaults.",
+        "return {",
+    ]
+    for e in entries:
+        lines.append("    " + lua_spec(e) + ",")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def should_revert(trial: dict[str, Any] | None, token: str, now: float) -> bool:
+    """Watchdog decision: revert only our own, still-unconfirmed trial after its deadline."""
+    if not trial or trial.get("token") != token:
+        return False
+    if trial.get("confirmed"):
+        return False
+    return now >= float(trial.get("deadline", 0))
+
+
+def revert_entries(snapshot: list[dict[str, Any]], touched: str) -> list[dict[str, Any]]:
+    """Entries needed to restore the snapshot. The touched output goes last so a re-enabled
+    output exists before others are positioned relative to it."""
+    snap = [e for e in snapshot if not e.get("mirror")]
+    return sorted(snap, key=lambda e: e["output"] == touched)
+
+
+# ── IO ──────────────────────────────────────────────────────────────────────
+
+def hypr_monitors() -> list[dict[str, Any]]:
+    res = subprocess.run(["hyprctl", "monitors", "all", "-j"], capture_output=True, text=True, timeout=5)
+    return json.loads(res.stdout or "[]")
+
+
+def hypr_apply(entry: dict[str, Any]) -> tuple[bool, str]:
+    res = subprocess.run(["hyprctl", "eval", "hl.monitor(" + lua_spec(entry) + ")"],
+                         capture_output=True, text=True, timeout=5)
+    out = (res.stdout + res.stderr).strip()
+    return res.returncode == 0 and out.lower().startswith("ok"), out
+
+
+def load_json(path: Path, default: Any) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def write_atomic(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def do_revert(trial: dict[str, Any]) -> bool:
+    ok = True
+    for e in revert_entries(trial.get("snapshot", []), trial.get("output", "")):
+        r, _ = hypr_apply(e)
+        ok = ok and r
+    try:
+        TRIAL_FILE.unlink()
+    except FileNotFoundError:
+        pass
+    return ok
+
+
+def cmd_list() -> dict[str, Any]:
+    mons = hypr_monitors()
+    by_id = {m.get("id"): m.get("name") for m in mons}
+    outs = []
+    for m in mons:
+        modes = advertised_modes(m)
+        e = current_entry(m)
+        res = sorted({(parse_mode(k)[0], parse_mode(k)[1]) for k in modes}, key=lambda r: -r[0] * r[1])
+        outs.append({
+            **e,
+            "description": m.get("description", ""),
+            "make": m.get("make", ""),
+            "model": m.get("model", ""),
+            "focused": bool(m.get("focused")),
+            "mirrorOf": by_id.get(int(m["mirrorOf"])) if str(m.get("mirrorOf", "none")).isdigit() else "",
+            "modes": modes,
+            "scales": {f"{w}x{h}": valid_scales(w, h) for w, h in res},
+            "width": int(m["width"]), "height": int(m["height"]),
+            "physicalWidth": m.get("physicalWidth", 0), "physicalHeight": m.get("physicalHeight", 0),
+        })
+    trial = load_json(TRIAL_FILE, None)
+    return {
+        "outputs": outs,
+        "trial": {"token": trial["token"], "output": trial.get("output"), "deadline": trial["deadline"]}
+                 if trial and not trial.get("confirmed") else None,
+        "persisted": [e["output"] for e in load_json(OVERRIDES_JSON, [])],
+    }
+
+
+def main(argv: list[str]) -> int:
+    cmd = argv[0] if argv else ""
+    if cmd == "list":
+        print(json.dumps(cmd_list()))
+        return 0
+
+    if cmd == "apply" and len(argv) > 1:
+        try:
+            req = json.loads(argv[1])
+        except ValueError:
+            print(json.dumps({"ok": False, "error": "invalid JSON"}))
+            return 1
+        timeout = int(req.get("timeout", DEFAULT_TIMEOUT)) if str(req.get("timeout", "")).isdigit() else DEFAULT_TIMEOUT
+        timeout = max(5, min(60, timeout))
+        mons = hypr_monitors()
+        entry, err = validate(req, mons)
+        if not entry:
+            print(json.dumps({"ok": False, "error": err}))
+            return 1
+        old = load_json(TRIAL_FILE, None)
+        if old and not old.get("confirmed"):
+            # a previous unconfirmed trial: restore it first so snapshots never stack
+            do_revert(old)
+            mons = hypr_monitors()
+        snapshot = [current_entry(m) for m in mons]
+        token = secrets.token_hex(8)
+        trial = {"token": token, "output": entry["output"], "entry": entry, "snapshot": snapshot,
+                 "deadline": time.time() + timeout, "confirmed": False}
+        write_atomic(TRIAL_FILE, json.dumps(trial))
+        ok, msg = hypr_apply(entry)
+        if not ok:
+            do_revert(trial)
+            print(json.dumps({"ok": False, "error": msg or "hyprctl failed"}))
+            return 1
+        # detached watchdog: survives the shell being restarted / crashing meanwhile
+        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "watchdog", token, str(timeout)],
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        print(json.dumps({"ok": True, "token": token, "deadline": trial["deadline"], "timeout": timeout}))
+        return 0
+
+    if cmd == "watchdog" and len(argv) > 2:
+        token, secs = argv[1], float(argv[2])
+        time.sleep(max(0.0, secs))
+        trial = load_json(TRIAL_FILE, None)
+        if should_revert(trial, token, time.time()):
+            do_revert(trial)
+            subprocess.run(["notify-send", "-a", "Dynamite", "Display", "Display change reverted (not confirmed)"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return 0
+
+    if cmd == "confirm" and len(argv) > 1:
+        trial = load_json(TRIAL_FILE, None)
+        if not trial or trial.get("token") != argv[1]:
+            print(json.dumps({"ok": False, "error": "no matching trial (already reverted?)"}))
+            return 1
+        trial["confirmed"] = True
+        write_atomic(TRIAL_FILE, json.dumps(trial))
+        entries = merge_overrides(load_json(OVERRIDES_JSON, []), trial["entry"])
+        write_atomic(OVERRIDES_JSON, json.dumps(entries, indent=2))
+        write_atomic(OVERRIDES_LUA, render_overrides_lua(entries))
+        TRIAL_FILE.unlink(missing_ok=True)
+        print(json.dumps({"ok": True}))
+        return 0
+
+    if cmd == "revert":
+        trial = load_json(TRIAL_FILE, None)
+        if not trial:
+            print(json.dumps({"ok": True, "reverted": False}))
+            return 0
+        print(json.dumps({"ok": do_revert(trial), "reverted": True}))
+        return 0
+
+    if cmd == "reset":
+        # forget persisted choices (takes effect on the next Hyprland config reload)
+        for p in (OVERRIDES_JSON, OVERRIDES_LUA):
+            p.unlink(missing_ok=True)
+        print(json.dumps({"ok": True}))
+        return 0
+
+    print(__doc__, file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

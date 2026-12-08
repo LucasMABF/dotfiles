@@ -9,3 +9,4 @@ singleton CavaService 1.0 CavaService.qml
 singleton DownloadsService 1.0 DownloadsService.qml
 singleton WeatherService 1.0 WeatherService.qml
 singleton ActivityService 1.0 ActivityService.qml
+singleton DisplayService 1.0 DisplayService.qml

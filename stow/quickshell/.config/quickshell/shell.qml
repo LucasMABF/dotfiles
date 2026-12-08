@@ -161,6 +161,17 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "display"
+        function open(): string { ShellState.openState("display", ""); return "display"; }
+        function keep(): string { DisplayService.confirm(); return "confirm requested"; }
+        function revert(): string { DisplayService.revert(); return "revert requested"; }
+        function status(): string {
+            return JSON.stringify({ outputs: DisplayService.outputs.map(o => o.output + " " + o.mode + " x" + o.scale),
+                                    trial: DisplayService.trial, error: DisplayService.error });
+        }
+    }
+
+    IpcHandler {
         target: "activity"
         function status(): string {
             return JSON.stringify({
