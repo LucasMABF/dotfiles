@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# validate — Reproducible validation suite for arch_dotfiles:
+# 1. Audits active symlinks in $HOME
+# 2. Tests full apply -> audit -> remove -> reapply -> audit cycle in an isolated temp dir
+# 3. Verifies idempotency of a second stow-apply on $HOME
+# 4. Checks Hyprland config syntax (if running)
+# 5. Scans git tracked/staged files for accidental secret leakage patterns
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
+
+echo "==> [1/5] Auditoria dos links simbólicos ativos em \$HOME"
+"${SCRIPT_DIR}/audit-symlinks"
+
+echo "==> [2/5] Teste reproduzível em diretório temporário isolado (apply -> audit -> remove -> reapply -> audit)"
+TMP_TARGET="$(mktemp -d "${TMPDIR:-/tmp}/arch_dotfiles_stow_test.XXXXXX")"
+cleanup() {
+    rm -rf "${TMP_TARGET}"
+}
+trap cleanup EXIT
+
+"${SCRIPT_DIR}/stow-apply" --target "${TMP_TARGET}" >/dev/null 2>&1
+"${SCRIPT_DIR}/audit-symlinks" --target "${TMP_TARGET}" >/dev/null 2>&1
+"${SCRIPT_DIR}/stow-remove" --target "${TMP_TARGET}" >/dev/null 2>&1
+
+# Confirm no symlinks remain after stow-remove
+REMAINING="$(find "${TMP_TARGET}" -type l | wc -l)"
+if [[ "${REMAINING}" -ne 0 ]]; then
+    echo "FALHA: Restaram ${REMAINING} links simbólicos após stow-remove no diretório temporário!" >&2
+    exit 1
+fi
+
+"${SCRIPT_DIR}/stow-apply" --target "${TMP_TARGET}" >/dev/null 2>&1
+"${SCRIPT_DIR}/audit-symlinks" --target "${TMP_TARGET}" >/dev/null 2>&1
+echo "    OK: Ciclo completo em diretório temporário validado sem resíduos."
+
+echo "==> [3/5] Verificação de idempotência (segunda aplicação em \$HOME)"
+"${SCRIPT_DIR}/stow-apply" --restow >/dev/null 2>&1
+"${SCRIPT_DIR}/audit-symlinks" >/dev/null 2>&1
+echo "    OK: Segunda aplicação idempotente confirmada."
+
+echo "==> [4/5] Verificação de configuração do Hyprland"
+if command -v hyprctl >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    hyprctl reload config-only >/dev/null 2>&1 || true
+    HYPR_ERRS="$(hyprctl configerrors 2>&1 || true)"
+    if [[ -n "${HYPR_ERRS// /}" ]]; then
+        echo "AVISO/ERRO hyprctl configerrors: ${HYPR_ERRS}" >&2
+        exit 1
+    fi
+    echo "    OK: hyprctl configerrors vazio (zero erros)."
+else
+    echo "    SKIP: Sessão Hyprland não ativa neste shell."
+fi
+
+echo "==> [5/5] Varredura rápida contra segredos rastreados no Git"
+if git -C "${REPO}" grep -I -E '(ADMIN_TOKEN=[A-Za-z0-9+/=]{12,}|BEGIN (RSA|OPENSSH|EC|PRIVATE) KEY|ghp_[A-Za-z0-9]{20,})' -- . ':!scripts/validate' >/dev/null 2>&1; then
+    echo "FALHA: Padrão suspeito de segredo ou chave privada encontrado em arquivos rastreados!" >&2
+    exit 1
+fi
+echo "    OK: Nenhum segredo detectado nos arquivos rastreados."
+
+echo "==> [validate] TODAS AS VERIFICAÇÕES PASSARAM COM SUCESSO."

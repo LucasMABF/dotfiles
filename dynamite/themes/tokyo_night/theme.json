@@ -1,0 +1,79 @@
+{
+  "id": "tokyo_night",
+  "name": "Tokyo Night",
+  "subtitle": "Noturna clássica azul e violeta",
+  "defaultWallpaper": "lofi_cafe.jpg",
+  "colors": {
+    "bg": "#15161e",
+    "surface": "#1a1b26",
+    "surfaceAlt": "#24283b",
+    "surfaceHover": "#292e42",
+    "border": "#414868",
+    "text": "#c0caf5",
+    "textSecondary": "#9aa5ce",
+    "accent": "#7aa2f7",
+    "accentSecondary": "#bb9af7",
+    "accentMuted": "#283457",
+    "accentText": "#15161e",
+    "error": "#f7768e",
+    "warning": "#e0af68",
+    "success": "#9ece6a"
+  },
+  "typography": {
+    "uiFont": "Inter",
+    "monoFont": "JetBrainsMono Nerd Font Mono",
+    "baseSize": 13,
+    "monoSize": 13
+  },
+  "metrics": {
+    "radiusSmall": 8,
+    "radiusMedium": 14,
+    "radiusLarge": 24,
+    "radiusPill": 999,
+    "spacing": 10,
+    "padding": 14,
+    "borderWidth": 2,
+    "gapsIn": 5,
+    "gapsOut": 14
+  },
+  "animation": {
+    "bounce": 0.35,
+    "spring": 4.2,
+    "damping": 0.72,
+    "durationFast": 140,
+    "durationMed": 220
+  },
+  "gtk": {
+    "theme": "Tokyonight-Dark",
+    "iconTheme": "Tokyonight-Moon",
+    "cursorTheme": "catppuccin-mocha-dark-cursors",
+    "cursorSize": 28
+  },
+  "terminal": {
+    "background": "#1a1b26",
+    "foreground": "#c0caf5",
+    "selectionBg": "#283457",
+    "selectionFg": "#c0caf5",
+    "cursor": "#c0caf5",
+    "cursorText": "#1a1b26",
+    "url": "#73daca",
+    "ansi": [
+      "#15161e",
+      "#f7768e",
+      "#9ece6a",
+      "#e0af68",
+      "#7aa2f7",
+      "#bb9af7",
+      "#7dcfff",
+      "#a9b1d6",
+      "#414868",
+      "#f7768e",
+      "#9ece6a",
+      "#e0af68",
+      "#7aa2f7",
+      "#bb9af7",
+      "#7dcfff",
+      "#c0caf5"
+    ]
+  }
+}

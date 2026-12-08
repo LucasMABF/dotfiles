@@ -1,0 +1,83 @@
+# Inventário Sanitizado — Etapa 00 (2026-12-08T00:08:27-03:00)
+## Kernel & OS
+Linux archlinux 7.3.6-arch1-1 #1 SMP PREEMPT_DYNAMIC Tue, 24 Nov 2026 04:08:01 +0000 x86_64 GNU/Linux
+NAME="Arch Linux"
+ID=arch
+BUILD_ID=rolling
+
+## Hardware & GPU
+CPU(s):                                  4
+On-line CPU(s) list:                     0-3
+Model name:                              Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz
+Thread(s) per core:                      2
+Core(s) per socket:                      2
+CPU(s) scaling MHz:                      82%
+NUMA node0 CPU(s):                       0-3
+00:02.0 VGA compatible controller: Intel Corporation Kaby Lake-U GT2 [HD Graphics 620] (rev 02)
+00:1f.3 Audio device: Intel Corporation Sunrise Point-LP HD Audio (rev 21)
+3a:00.0 Network controller: Qualcomm Atheros QCA6174 802.11ac Wireless Network Adapter (rev 32)
+               total        used        free      shared  buff/cache   available
+Mem:            15Gi       5.4Gi       5.3Gi       1.1Gi       6.2Gi        10Gi
+Swap:           15Gi          0B        15Gi
+
+## Filesystems & Boot
+TARGET      SOURCE                 FSTYPE OPTIONS
+/           /dev/nvme0n1p3[/@root] btrfs  rw,noatime,compress=zstd:2,ssd,discard=async,space_cache=v2,subvolid=256,subvol=/@root
+├─/tmp      /dev/nvme0n1p3[/@tmp]  btrfs  rw,noatime,compress=zstd:2,ssd,discard=async,space_cache=v2,subvolid=259,subvol=/@tmp
+├─/home     /dev/nvme0n1p3[/@home] btrfs  rw,noatime,compress=zstd:2,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/@home
+├─/var      /dev/nvme0n1p3[/@var]  btrfs  rw,noatime,compress=zstd:2,ssd,discard=async,space_cache=v2,subvolid=258,subvol=/@var
+└─/boot/efi /dev/nvme0n1p1         vfat   rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=ascii,shortname=mixed,utf8,errors=remount-ro
+Bootloader dir: /boot/grub (GRUB EFI)
+Display Manager: SDDM -> UWSM -> Hyprland 0.57.2 (Lua)
+
+## Monitores Ativos (Hyprland)
+[
+  {
+    "name": "eDP-1",
+    "width": 3200,
+    "height": 1800,
+    "refreshRate": 59.98200,
+    "scale": 2,
+    "disabled": true,
+    "mirrorOf": "none"
+  },
+  {
+    "name": "macintosh",
+    "width": 2560,
+    "height": 1600,
+    "refreshRate": 60.00000,
+    "scale": 2,
+    "disabled": false,
+    "mirrorOf": "none"
+  }
+]
+
+## Dispositivos de Entrada
+{
+  "keyboards": [
+    "intel-virtual-buttons",
+    "video-bus",
+    "intel-hid-events",
+    "intel-hid-5-button-array",
+    "power-button",
+    "power-button-1",
+    "sleep-button",
+    "dell-wmi-hotkeys",
+    "at-translated-set-2-keyboard",
+    "libvirtualhid-keyboard"
+  ],
+  "mice": [
+    "dll075b:01-06cb:76af-mouse",
+    "dll075b:01-06cb:76af-touchpad",
+    "libvirtualhid-keyboard-1",
+    "libvirtualhid-mouse",
+    "libvirtualhid-mouse-(absolute)"
+  ],
+  "touch": [
+    "elan-touchscreen",
+    "libvirtualhid-touchscreen"
+  ]
+}
+
+## Backup Baseline
+Backup Path: /home/dan/.local/state/dotfiles-backups/etapa-00-baseline-20261208-000827

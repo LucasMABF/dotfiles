@@ -1,0 +1,12 @@
+[Unit]
+Description=Tailscale node agent (Userspace Networking Mode)
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/home/dan/.local/opt/tailscale/tailscaled --tun=userspace-networking --state=/home/dan/.local/state/tailscale/tailscaled.state --socket=%t/tailscaled.sock
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

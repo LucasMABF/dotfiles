@@ -1,0 +1,21 @@
+/* Generated from catppuccin_sapphire/theme.json — Dynamite Desktop */
+* {
+  bg0     : #181825;
+  bg1     : #1e1e2e;
+  bg2     : #45475a;
+  bg3     : #585b70;
+
+  fg0     : #cdd6f4;
+  fg1     : #a6adc8;
+  fg2     : #a6adc8;
+
+  red     : #f38ba8;
+  green   : #a6e3a1;
+  yellow  : #f9e2af;
+  blue    : #74c7ec;
+  magenta : #94e2d5;
+  cyan    : #94e2d5;
+
+  accent  : #74c7ec;
+  urgent  : #f9e2af;
+}

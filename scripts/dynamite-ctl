@@ -1,0 +1,1322 @@
+#!/usr/bin/env python3
+"""
+dynamite-ctl — Safe, parameterized controller for Dynamite Desktop.
+Manages themes, wallpapers/thumbnails, mutable runtime state, brightness,
+audio OSD triggers, Wi-Fi (NetworkManager), Bluetooth, and Night Light.
+"""
+
+from __future__ import annotations
+
+import configparser
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+HOME = Path.home()
+XDG_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
+XDG_STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state"))
+XDG_CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache"))
+
+DOTFILES = Path(__file__).resolve().parent.parent
+THEMES_DIR = DOTFILES / "dynamite" / "themes"
+WALLPAPERS_DIR = DOTFILES / "wallpapers"
+
+STATE_DIR = XDG_STATE / "dynamite"
+STATE_FILE = STATE_DIR / "state.json"
+ACTIVE_THEME_JSON = STATE_DIR / "active-theme.json"
+CURRENT_WALLPAPER_LINK = STATE_DIR / "current_wallpaper"
+THUMBS_DIR = XDG_CACHE / "dynamite" / "thumbs"
+
+DEFAULT_STATE: dict[str, Any] = {
+    "activeTheme": "sapphire",
+    "islandMode": "floating",        # "floating" | "notch"
+    "bounce": 0.35,                  # 0.0 .. 1.0
+    "reducedMotion": False,
+    "primaryMonitor": "auto",        # "auto" | "all" | "<output_name>"
+    "hoverPreview": True,
+    "hoverDelayMs": 180,
+    "hideOnFullscreen": True,
+    "reserveSpace": False,
+    "dnd": False,
+    "pacmanBgEnabled": True,
+    "pacmanSoundEnabled": True,
+    "pacmanSoundVolume": 0.45,
+    "lastWallpaperByTheme": {},
+}
+
+
+def ensure_session_env() -> None:
+    """Auto-discover Wayland, Hyprland and D-Bus session sockets when called outside GUI env."""
+    uid = os.getuid()
+    rt = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{uid}")
+    if rt.is_dir():
+        os.environ.setdefault("XDG_RUNTIME_DIR", str(rt))
+        if not os.environ.get("DBUS_SESSION_BUS_ADDRESS") and (rt / "bus").exists():
+            os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={rt / 'bus'}"
+        if not os.environ.get("WAYLAND_DISPLAY"):
+            socks = sorted(
+                [p for p in rt.glob("wayland-*") if not p.name.endswith(".lock")],
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )
+            if socks:
+                os.environ["WAYLAND_DISPLAY"] = socks[0].name
+        hypr_dir = rt / "hypr"
+        if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") and hypr_dir.is_dir():
+            insts = sorted(
+                [d for d in hypr_dir.iterdir() if d.is_dir() and (d / ".socket.sock").exists()],
+                key=lambda d: d.stat().st_mtime,
+                reverse=True,
+            )
+            if insts:
+                os.environ["HYPRLAND_INSTANCE_SIGNATURE"] = insts[0].name
+
+    extra_bins = [str(HOME / ".local/bin"), str(DOTFILES / "scripts")]
+    cur_path = os.environ.get("PATH", "")
+    parts = [p for p in cur_path.split(":") if p]
+    for b in reversed(extra_bins):
+        if b not in parts:
+            parts.insert(0, b)
+    os.environ["PATH"] = ":".join(parts)
+
+
+def atomic_write_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + f".tmp.{os.getpid()}")
+    tmp.write_text(content, encoding="utf-8")
+    tmp.replace(path)
+
+
+def atomic_write_json(path: Path, data: Any) -> None:
+    atomic_write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+
+
+def load_state() -> dict[str, Any]:
+    state = dict(DEFAULT_STATE)
+    state["lastWallpaperByTheme"] = dict(DEFAULT_STATE["lastWallpaperByTheme"])
+    if STATE_FILE.is_file():
+        try:
+            loaded = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                lw = loaded.get("lastWallpaperByTheme")
+                state.update(loaded)
+                if isinstance(lw, dict):
+                    state["lastWallpaperByTheme"] = lw
+        except Exception:
+            pass
+    return state
+
+
+def save_state(state: dict[str, Any]) -> None:
+    atomic_write_json(STATE_FILE, state)
+
+
+def safe_rel_symlink(target: Path, link_path: Path) -> None:
+    link_path.parent.mkdir(parents=True, exist_ok=True)
+    rel_target = os.path.relpath(target, start=link_path.parent)
+    tmp_link = link_path.parent / f".{link_path.name}.tmp.{os.getpid()}"
+    if tmp_link.exists() or tmp_link.is_symlink():
+        tmp_link.unlink()
+    os.symlink(rel_target, tmp_link)
+    os.replace(tmp_link, link_path)
+
+
+def qs_bin() -> str | None:
+    for candidate in (shutil.which("qs"), shutil.which("quickshell"), str(HOME / ".local/bin/qs")):
+        if candidate and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def notify_qs_ipc(target: str, method: str, *args: str) -> None:
+    qs = qs_bin()
+    if not qs:
+        return
+    try:
+        subprocess.run(
+            [qs, "ipc", "call", target, method, *args],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=1.5,
+        )
+    except Exception:
+        pass
+
+
+def strip_hash(hex_color: str) -> str:
+    return hex_color.lstrip("#")
+
+
+def render_kitty_theme(t: dict[str, Any]) -> str:
+    term = t["terminal"]
+    c = t["colors"]
+    ansi = term["ansi"]
+    lines = [
+        f"# Generated from {t['id']}/theme.json — Dynamite Desktop",
+        f"background            {term['background']}",
+        f"foreground            {term['foreground']}",
+        f"selection_background  {term['selectionBg']}",
+        f"selection_foreground  {term['selectionFg']}",
+        f"url_color             {term['url']}",
+        f"cursor                {term['cursor']}",
+        f"cursor_text_color     {term['cursorText']}",
+        f"cursor_trail_color    {c['accent']}",
+        "",
+        f"active_tab_background   {c['accent']}",
+        f"active_tab_foreground   {c['accentText']}",
+        f"inactive_tab_background {c['surfaceAlt']}",
+        f"inactive_tab_foreground {c['textSecondary']}",
+        f"tab_bar_background      {c['bg']}",
+        "",
+        f"active_border_color     {c['accent']}",
+        f"inactive_border_color   {c['border']}",
+        "",
+    ]
+    for idx, col in enumerate(ansi[:16]):
+        lines.append(f"color{idx:<2d} {col}")
+    return "\n".join(lines) + "\n"
+
+
+def render_rofi_theme(t: dict[str, Any]) -> str:
+    c = t["colors"]
+    return f"""/* Generated from {t['id']}/theme.json — Dynamite Desktop */
+* {{
+  bg0     : {c['bg']};
+  bg1     : {c['surface']};
+  bg2     : {c['surfaceHover']};
+  bg3     : {c['border']};
+
+  fg0     : {c['text']};
+  fg1     : {c['textSecondary']};
+  fg2     : {c['textSecondary']};
+
+  red     : {c['error']};
+  green   : {c['success']};
+  yellow  : {c['warning']};
+  blue    : {c['accent']};
+  magenta : {c['accentSecondary']};
+  cyan    : {c['accentSecondary']};
+
+  accent  : {c['accent']};
+  urgent  : {c['warning']};
+}}
+"""
+
+
+def render_starship(t: dict[str, Any]) -> str:
+    c = t["colors"]
+    return f'''# Generated from {t["id"]}/theme.json — Dynamite Desktop
+"$schema" = 'https://starship.rs/config-schema.json'
+
+add_newline = true
+command_timeout = 800
+
+format = """
+$directory\
+$git_branch\
+$git_status\
+$nodejs\
+$python\
+$rust\
+$golang\
+$nix_shell\
+$cmd_duration\
+$line_break\
+$status\
+$character"""
+
+[directory]
+style = "bold {c['accent']}"
+format = "[$path]($style) "
+truncation_length = 4
+truncation_symbol = "…/"
+read_only = " 󰌾"
+read_only_style = "{c['warning']}"
+
+[git_branch]
+symbol = " "
+style = "{c['textSecondary']}"
+format = "[on](fg:{c['border']}) [$symbol$branch]($style) "
+
+[git_status]
+style = "{c['accentSecondary']}"
+format = '([$all_status$ahead_behind]($style) )'
+conflicted = "="
+ahead = "⇡${{count}}"
+behind = "⇣${{count}}"
+diverged = "⇕⇡${{ahead_count}}⇣${{behind_count}}"
+untracked = "?"
+stashed = "*"
+modified = "!"
+staged = "+"
+renamed = "»"
+deleted = "✘"
+
+[cmd_duration]
+min_time = 2000
+style = "{c['warning']}"
+format = "[󱎫 $duration]($style) "
+
+[status]
+disabled = false
+style = "bold {c['error']}"
+format = "[$status]($style) "
+
+[character]
+success_symbol = "[❯](bold {c['accent']})"
+error_symbol = "[❯](bold {c['error']})"
+vimcmd_symbol = "[❮](bold {c['success']})"
+
+[nodejs]
+symbol = " "
+style = "{c['success']}"
+format = "[$symbol($version)]($style) "
+detect_files = ["package.json", ".node-version", ".nvmrc"]
+detect_folders = []
+
+[python]
+symbol = " "
+style = "{c['warning']}"
+format = "[$symbol(${{virtualenv}} )($version)]($style) "
+detect_files = ["pyproject.toml", "requirements.txt", ".python-version", "Pipfile"]
+detect_extensions = []
+
+[rust]
+symbol = "󱘗 "
+style = "{c['error']}"
+format = "[$symbol($version)]($style) "
+
+[golang]
+symbol = " "
+style = "{c['accentSecondary']}"
+format = "[$symbol($version)]($style) "
+
+[nix_shell]
+symbol = "󱄅 "
+style = "{c['accentSecondary']}"
+format = "[$symbol$state]($style) "
+'''
+
+
+def render_hypr_theme_lua(t: dict[str, Any]) -> str:
+    c = t["colors"]
+    m = t["metrics"]
+    acc = strip_hash(c["accent"])
+    acc2 = strip_hash(c.get("accentSecondary", c["accent"]))
+    inact = strip_hash(c["border"])
+    return f'''-- Generated from {t["id"]}/theme.json — Dynamite Desktop ({t["name"]})
+
+local colors = {{
+    accent        = "rgb({acc})",
+    accent2       = "rgb({acc2})",
+    inactive      = "rgb({inact})",
+    bg            = "rgb({strip_hash(c['bg'])})",
+    surface       = "rgb({strip_hash(c['surface'])})",
+    text          = "rgb({strip_hash(c['text'])})",
+    error         = "rgb({strip_hash(c['error'])})",
+    warning       = "rgb({strip_hash(c['warning'])})",
+    success       = "rgb({strip_hash(c['success'])})",
+}}
+
+hl.config({{
+    general = {{
+        gaps_in     = {m['gapsIn']},
+        gaps_out    = {m['gapsOut']},
+        border_size = {m['borderWidth']},
+
+        col = {{
+            active_border   = {{ colors = {{ colors.accent, colors.accent2 }}, angle = 45 }},
+            inactive_border = colors.inactive,
+        }},
+
+        resize_on_border = true,
+        allow_tearing    = false,
+        layout           = "dwindle",
+    }},
+
+    decoration = {{
+        rounding         = {m['radiusMedium']},
+        rounding_power   = 2,
+        active_opacity   = 1.0,
+        inactive_opacity = 1.0,
+
+        shadow = {{
+            enabled      = true,
+            range        = 12,
+            render_power = 3,
+            color        = "rgba(00000077)",
+        }},
+
+        blur = {{
+            enabled           = true,
+            size              = 5,
+            passes            = 1,
+            xray              = true,
+            ignore_opacity    = true,
+            new_optimizations = true,
+            vibrancy          = 0.16,
+        }},
+    }},
+
+    animations = {{
+        enabled = true,
+    }},
+
+    dwindle = {{
+        preserve_split = true,
+    }},
+
+    master = {{
+        new_status = "master",
+    }},
+
+    misc = {{
+        force_default_wallpaper = 0,
+        disable_hyprland_logo   = true,
+    }},
+
+    debug = {{
+        vfr = true,
+    }},
+}})
+
+hl.curve("easeOutQuint",   {{ type = "bezier", points = {{ {{0.22, 1}},    {{0.36, 1}} }} }})
+hl.curve("easeInOutCubic", {{ type = "bezier", points = {{ {{0.65, 0.05}}, {{0.36, 1}} }} }})
+hl.curve("linear",         {{ type = "bezier", points = {{ {{0, 0}},       {{1, 1}}    }} }})
+hl.curve("almostLinear",   {{ type = "bezier", points = {{ {{0.5, 0.5}},   {{0.75, 1}} }} }})
+hl.curve("quick",          {{ type = "bezier", points = {{ {{0.15, 0}},    {{0.1, 1}}  }} }})
+
+hl.animation({{ leaf = "global",        enabled = true, speed = 5,    bezier = "default" }})
+hl.animation({{ leaf = "border",        enabled = true, speed = 2.8,  bezier = "easeOutQuint" }})
+hl.animation({{ leaf = "windows",       enabled = true, speed = 2.0,  bezier = "easeOutQuint" }})
+hl.animation({{ leaf = "windowsIn",     enabled = true, speed = 1.8,  bezier = "easeOutQuint", style = "popin 92%" }})
+hl.animation({{ leaf = "windowsOut",    enabled = true, speed = 1.2,  bezier = "linear",       style = "popin 94%" }})
+hl.animation({{ leaf = "fadeIn",        enabled = true, speed = 1.3,  bezier = "almostLinear" }})
+hl.animation({{ leaf = "fadeOut",       enabled = true, speed = 1.1,  bezier = "almostLinear" }})
+hl.animation({{ leaf = "fade",          enabled = true, speed = 1.8,  bezier = "quick" }})
+hl.animation({{ leaf = "layers",        enabled = true, speed = 2.0,  bezier = "easeOutQuint" }})
+hl.animation({{ leaf = "layersIn",      enabled = true, speed = 1.8,  bezier = "easeOutQuint", style = "fade" }})
+hl.animation({{ leaf = "layersOut",     enabled = true, speed = 1.2,  bezier = "linear",       style = "fade" }})
+hl.animation({{ leaf = "fadeLayersIn",  enabled = true, speed = 1.3,  bezier = "almostLinear" }})
+hl.animation({{ leaf = "fadeLayersOut", enabled = true, speed = 1.0,  bezier = "almostLinear" }})
+hl.animation({{ leaf = "workspaces",    enabled = true, speed = 1.7,  bezier = "easeOutQuint", style = "slide" }})
+
+return colors
+'''
+
+
+def render_hyprlock_colors(t: dict[str, Any]) -> str:
+    c = t["colors"]
+    return f"""# Generated from {t["id"]}/theme.json — Hyprlock Color Variables
+$accent = rgb({strip_hash(c['accent'])})
+$accentAlpha = {strip_hash(c['accent'])}
+$accent1 = rgb({strip_hash(c.get('accentSecondary', c['accent']))})
+$inactive = rgb({strip_hash(c['border'])})
+$error = rgb({strip_hash(c['error'])})
+$warn = rgb({strip_hash(c['warning'])})
+$text = rgb({strip_hash(c['text'])})
+$textAlpha = {strip_hash(c['text'])}
+$surface = rgb({strip_hash(c['surface'])})
+"""
+
+
+def render_spicetify_colors(t: dict[str, Any]) -> str:
+    c = t["colors"]
+    return f"""# Generated from {t["id"]}/theme.json — Dynamite Spicetify Colors
+[color]
+text               = {strip_hash(c['text'])}
+subtext            = {strip_hash(c['textSecondary'])}
+main               = {strip_hash(c['bg'])}
+main-elevated      = {strip_hash(c['surfaceAlt'])}
+main-transition    = {strip_hash(c['surface'])}
+highlight          = {strip_hash(c['surfaceHover'])}
+highlight-elevated = {strip_hash(c['surfaceHover'])}
+sidebar            = {strip_hash(c['surface'])}
+player             = {strip_hash(c['bg'])}
+card               = {strip_hash(c['surfaceAlt'])}
+shadow             = {strip_hash(c['bg'])}
+selected-row       = {strip_hash(c['text'])}
+button             = {strip_hash(c['accent'])}
+button-active      = {strip_hash(c.get('accentSecondary', c['accent']))}
+button-disabled    = {strip_hash(c['border'])}
+tab-active         = {strip_hash(c['surfaceAlt'])}
+notification       = {strip_hash(c['surfaceAlt'])}
+notification-error = {strip_hash(c['error'])}
+misc               = {strip_hash(c['text'])}
+play-button        = {strip_hash(c['accent'])}
+play-button-active = {strip_hash(c.get('accentSecondary', c['accent']))}
+progress-fg        = {strip_hash(c['accent'])}
+progress-bg        = {strip_hash(c['border'])}
+heart              = {strip_hash(c.get('accentSecondary', c['accent']))}
+pagelink-active    = {strip_hash(c['accent'])}
+radio-btn-active   = {strip_hash(c['accent'])}
+"""
+
+
+def list_wallpapers() -> list[dict[str, str]]:
+    THUMBS_DIR.mkdir(parents=True, exist_ok=True)
+    for stale_jpg in THUMBS_DIR.glob("*.jpg"):
+        stale_jpg.unlink(missing_ok=True)
+    exts = {".png", ".jpg", ".jpeg", ".webp"}
+    items: list[dict[str, str]] = []
+    if not WALLPAPERS_DIR.is_dir():
+        return items
+    for entry in sorted(WALLPAPERS_DIR.iterdir(), key=lambda p: p.name.lower()):
+        if entry.is_file() and entry.suffix.lower() in exts:
+            thumb = THUMBS_DIR / f"{entry.stem}.png"
+            if not thumb.is_file() or thumb.stat().st_mtime < entry.stat().st_mtime:
+                if shutil.which("ffmpeg"):
+                    subprocess.run(
+                        [
+                            "ffmpeg", "-y", "-loglevel", "error",
+                            "-i", str(entry),
+                            "-frames:v", "1",
+                            "-vf", "scale=480:270:force_original_aspect_ratio=increase,crop=480:270",
+                            str(thumb),
+                        ],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+            items.append({
+                "name": entry.name,
+                "label": entry.stem.replace("_", " ").title(),
+                "path": str(entry),
+                "thumb": str(thumb if thumb.is_file() else entry),
+            })
+    return items
+
+
+def load_all_themes() -> list[dict[str, Any]]:
+    order = [
+        "sapphire",
+        "emerald",
+        "obsidian",
+        "tokyo_night",
+        "cyber_nord",
+        "catppuccin_sapphire",
+        "nord",
+    ]
+    found: dict[str, dict[str, Any]] = {}
+    if THEMES_DIR.is_dir():
+        for d in sorted(THEMES_DIR.iterdir()):
+            tj = d / "theme.json"
+            if d.is_dir() and tj.is_file():
+                data = json.loads(tj.read_text(encoding="utf-8"))
+                found[data["id"]] = data
+    result = [found[k] for k in order if k in found]
+    for k, v in found.items():
+        if k not in order:
+            result.append(v)
+    return result
+
+
+def cmd_sync_theme_files() -> int:
+    themes = load_all_themes()
+    index_summary = []
+    list_wallpapers()  # Ensure PNG thumbnails are up to date
+    for t in themes:
+        tdir = THEMES_DIR / t["id"]
+        atomic_write_text(tdir / "kitty-theme.conf", render_kitty_theme(t))
+        atomic_write_text(tdir / "rofi-theme.rasi", render_rofi_theme(t))
+        atomic_write_text(tdir / "starship.toml", render_starship(t))
+        atomic_write_text(tdir / "hypr-theme.lua", render_hypr_theme_lua(t))
+        atomic_write_text(tdir / "hyprlock-theme.conf", render_hyprlock_colors(t))
+        atomic_write_text(tdir / "spicetify-color.ini", render_spicetify_colors(t))
+        def_wall = t.get("defaultWallpaper", "")
+        index_summary.append({
+            "id": t["id"],
+            "name": t["name"],
+            "subtitle": t.get("subtitle", ""),
+            "defaultWallpaper": def_wall,
+            "colors": t["colors"],
+        })
+    atomic_write_json(THEMES_DIR / "index.json", {"themes": index_summary})
+    return 0
+
+
+def ensure_awww_ready(timeout_sec: float = 2.5) -> bool:
+    if not shutil.which("awww") or not shutil.which("awww-daemon"):
+        return False
+    if subprocess.run(["pgrep", "-x", "awww-daemon"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+        subprocess.Popen(
+            ["awww-daemon"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    deadline = time.monotonic() + timeout_sec
+    while time.monotonic() < deadline:
+        if subprocess.run(["awww", "query"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def apply_wallpaper_file(wall_name: str, remember_for_theme: str | None = None) -> bool:
+    if "/" in wall_name or "\\" in wall_name or wall_name.startswith("."):
+        return False
+    wall_path = (WALLPAPERS_DIR / wall_name).resolve()
+    if wall_path.parent != WALLPAPERS_DIR.resolve() or not wall_path.is_file():
+        return False
+
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    safe_rel_symlink(wall_path, CURRENT_WALLPAPER_LINK)
+
+    state = load_state()
+    theme_id = remember_for_theme or state.get("activeTheme", "sapphire")
+    state.setdefault("lastWallpaperByTheme", {})[theme_id] = wall_name
+    save_state(state)
+
+    if ACTIVE_THEME_JSON.is_file():
+        try:
+            active_payload = json.loads(ACTIVE_THEME_JSON.read_text(encoding="utf-8"))
+            if isinstance(active_payload, dict) and active_payload.get("activeWallpaper") != wall_name:
+                active_payload["activeWallpaper"] = wall_name
+                atomic_write_json(ACTIVE_THEME_JSON, active_payload)
+        except Exception:
+            pass
+
+    if shutil.which("awww"):
+        if not ensure_awww_ready():
+            return False
+        res = subprocess.run(
+            [
+                "awww", "img",
+                "--resize", "crop",
+                "--transition-type", "fade",
+                "--transition-step", "90",
+                "--transition-fps", "60",
+                "--transition-duration", "0.55",
+                str(wall_path),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return res.returncode == 0
+    return True
+
+
+def _asset_exists(name: str, subdirs: tuple[Path, ...]) -> bool:
+    if not name:
+        return False
+    return any((base / name).is_dir() for base in subdirs)
+
+
+def update_gtk_settings(t: dict[str, Any]) -> tuple[str, int]:
+    gtk_cfg = t.get("gtk", {})
+    theme_dirs = (
+        HOME / ".themes",
+        HOME / ".local/share/themes",
+        Path("/usr/share/themes"),
+        Path("/run/current-system/sw/share/themes"),
+    )
+    icon_dirs = (
+        HOME / ".icons",
+        HOME / ".local/share/icons",
+        Path("/usr/share/icons"),
+        Path("/run/current-system/sw/share/icons"),
+    )
+    req_gtk = gtk_cfg.get("theme", "Adwaita-dark")
+    req_icon = gtk_cfg.get("iconTheme", "Adwaita")
+    req_cursor = gtk_cfg.get("cursorTheme", "default")
+    # Prefer user's Bibata-Modern-Ice cursor at 19px if installed
+    if _asset_exists("Bibata-Modern-Ice", icon_dirs):
+        cursor_theme = "Bibata-Modern-Ice"
+        cursor_size = 19
+    else:
+        cursor_theme = req_cursor if _asset_exists(req_cursor, icon_dirs) else "default"
+        cursor_size = int(gtk_cfg.get("cursorSize", 28))
+
+    gtk_theme = req_gtk if (req_gtk == "Adwaita-dark" or _asset_exists(req_gtk, theme_dirs)) else "Adwaita-dark"
+    icon_theme = req_icon if _asset_exists(req_icon, icon_dirs) else "Adwaita"
+    ui_font = f"{t['typography']['uiFont']} 10"
+
+    for ver in ("gtk-3.0", "gtk-4.0"):
+        ini_path = XDG_CONFIG / ver / "settings.ini"
+        if ini_path.is_symlink():
+            continue
+        ini_path.parent.mkdir(parents=True, exist_ok=True)
+        cp = configparser.ConfigParser(interpolation=None)
+        cp.optionxform = str  # type: ignore[assignment]
+        if ini_path.is_file():
+            try:
+                cp.read(ini_path, encoding="utf-8")
+            except Exception:
+                pass
+        if "Settings" not in cp:
+            cp["Settings"] = {}
+        s = cp["Settings"]
+        s["gtk-theme-name"] = gtk_theme
+        s["gtk-icon-theme-name"] = icon_theme
+        s["gtk-font-name"] = ui_font
+        s["gtk-cursor-theme-name"] = cursor_theme
+        s["gtk-cursor-theme-size"] = str(cursor_size)
+        s["gtk-application-prefer-dark-theme"] = "1"
+        with open(ini_path, "w", encoding="utf-8") as fh:
+            cp.write(fh, space_around_delimiters=False)
+
+    # Generate theme-synced GTK4 (Libadwaita / Nautilus) & GTK3 CSS with round macOS window controls
+    c = t.get("colors", {})
+    c_bg = c.get("bg", "#080a10")
+    c_surf = c.get("surface", "#101420")
+    c_surf_alt = c.get("surfaceAlt", "#171d2e")
+    c_hover = c.get("surfaceHover", "#20283e")
+    c_border = c.get("border", "#28334e")
+    c_text = c.get("text", "#eef2ff")
+    c_text2 = c.get("textSecondary", "#8e9ab8")
+    c_acc = c.get("accent", "#3b82f6")
+    c_acc2 = c.get("accentSecondary", "#60a5fa")
+    c_acc_fg = c.get("accentText", "#f8fafc")
+    c_err = c.get("error", "#f87171")
+    c_warn = c.get("warning", "#fbbf24")
+    c_ok = c.get("success", "#34d399")
+
+    gtk4_css = f"""/* Auto-generated by dynamite-ctl for theme: {t.get('name', '')} */
+@define-color accent_color {c_acc2};
+@define-color accent_bg_color {c_acc};
+@define-color accent_fg_color {c_acc_fg};
+
+@define-color destructive_color {c_err};
+@define-color destructive_bg_color {c_err};
+@define-color destructive_fg_color {c_acc_fg};
+
+@define-color success_color {c_ok};
+@define-color success_bg_color {c_ok};
+@define-color success_fg_color {c_bg};
+
+@define-color warning_color {c_warn};
+@define-color warning_bg_color {c_warn};
+@define-color warning_fg_color {c_bg};
+
+@define-color error_color {c_err};
+@define-color error_bg_color {c_err};
+@define-color error_fg_color {c_acc_fg};
+
+@define-color window_bg_color {c_bg};
+@define-color window_fg_color {c_text};
+
+@define-color view_bg_color {c_surf};
+@define-color view_fg_color {c_text};
+
+@define-color headerbar_bg_color {c_bg};
+@define-color headerbar_fg_color {c_text};
+@define-color headerbar_border_color {c_border};
+@define-color headerbar_backdrop_color {c_bg};
+@define-color headerbar_shade_color rgba(0, 0, 0, 0.32);
+
+@define-color sidebar_bg_color {c_bg};
+@define-color sidebar_fg_color {c_text};
+@define-color sidebar_backdrop_color {c_bg};
+@define-color sidebar_shade_color rgba(0, 0, 0, 0.28);
+
+@define-color secondary_sidebar_bg_color {c_surf};
+@define-color secondary_sidebar_fg_color {c_text};
+@define-color secondary_sidebar_backdrop_color {c_surf};
+
+@define-color card_bg_color {c_surf_alt};
+@define-color card_fg_color {c_text};
+@define-color card_shade_color rgba(0, 0, 0, 0.28);
+
+@define-color dialog_bg_color {c_surf_alt};
+@define-color dialog_fg_color {c_text};
+
+@define-color popover_bg_color {c_surf_alt};
+@define-color popover_fg_color {c_text};
+@define-color popover_shade_color rgba(0, 0, 0, 0.36);
+
+@define-color thumbnail_bg_color {c_surf_alt};
+@define-color thumbnail_fg_color {c_text};
+@define-color shade_color rgba(0, 0, 0, 0.36);
+@define-color scrollbar_outline_color rgba(0, 0, 0, 0.5);
+
+/* Nautilus & Libadwaita refinements */
+window,
+.nautilus-window {{
+    background-color: {c_bg};
+    color: {c_text};
+}}
+
+.navigation-sidebar {{
+    background-color: {c_bg};
+    color: {c_text2};
+}}
+
+.navigation-sidebar > row {{
+    border-radius: 9px;
+    margin: 2px 6px;
+}}
+
+.navigation-sidebar > row:hover {{
+    background-color: {c_hover};
+    color: {c_text};
+}}
+
+.navigation-sidebar > row:selected {{
+    background-color: alpha({c_acc}, 0.22);
+    color: {c_text};
+}}
+
+.navigation-sidebar > row:selected image,
+.navigation-sidebar > row:selected label {{
+    color: {c_acc2};
+}}
+
+/* Elegant, perfectly circular macOS-style window controls (GTK4 / Libadwaita)
+ * Outer <button> stays a generous 24x24 transparent hit target;
+ * Inner <image> renders the exact 14x14 circular traffic-light jewel so headerbar height never stretches it oval.
+ */
+windowcontrols > button.close,
+windowcontrols > button.minimize,
+windowcontrols > button.maximize {{
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    margin: 0 2px;
+    background: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    outline: none;
+}}
+
+windowcontrols > button.close > image,
+windowcontrols > button.minimize > image,
+windowcontrols > button.maximize > image {{
+    min-width: 14px;
+    min-height: 14px;
+    padding: 0;
+    margin: 0;
+    border-radius: 9999px;
+    background-image: none;
+    -gtk-icon-size: 8px;
+    color: transparent;
+    border: 1px solid rgba(0, 0, 0, 0.26);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 1px 2px rgba(0, 0, 0, 0.24);
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+                color 140ms ease,
+                transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+                box-shadow 150ms ease;
+}}
+
+windowcontrols > button.close > image {{
+    background-color: #ff5f57;
+}}
+windowcontrols > button.close:hover > image {{
+    background-color: #ff453a;
+    color: rgba(60, 8, 6, 0.82);
+    transform: scale(1.08);
+}}
+windowcontrols > button.close:active > image {{
+    background-color: #d9382f;
+    color: rgba(60, 8, 6, 0.90);
+    transform: scale(0.95);
+}}
+
+windowcontrols > button.minimize > image {{
+    background-color: #febc2e;
+}}
+windowcontrols > button.minimize:hover > image {{
+    background-color: #ffd60a;
+    color: rgba(74, 48, 0, 0.82);
+    transform: scale(1.08);
+}}
+
+windowcontrols > button.maximize > image {{
+    background-color: #28c840;
+}}
+windowcontrols > button.maximize:hover > image {{
+    background-color: #32d74b;
+    color: rgba(8, 56, 16, 0.82);
+    transform: scale(1.08);
+}}
+
+/* Unfocused (:backdrop) subtle monochrome dot like macOS */
+windowcontrols > button.close:backdrop > image,
+windowcontrols > button.minimize:backdrop > image,
+windowcontrols > button.maximize:backdrop > image {{
+    background-color: alpha({c_text2}, 0.28);
+    border-color: alpha({c_border}, 0.55);
+    box-shadow: none;
+    color: transparent;
+}}
+"""
+    gtk4_css_path = XDG_CONFIG / "gtk-4.0" / "gtk.css"
+    if not gtk4_css_path.is_symlink():
+        gtk4_css_path.parent.mkdir(parents=True, exist_ok=True)
+        gtk4_css_path.write_text(gtk4_css, encoding="utf-8")
+
+    gtk3_css = f"""/* Auto-generated by dynamite-ctl for theme: {t.get('name', '')} */
+@define-color theme_bg_color {c_bg};
+@define-color theme_fg_color {c_text};
+@define-color theme_base_color {c_surf};
+@define-color theme_text_color {c_text};
+@define-color theme_selected_bg_color {c_acc};
+@define-color theme_selected_fg_color {c_acc_fg};
+@define-color borders {c_border};
+
+headerbar button.titlebutton.close,
+headerbar button.titlebutton.minimize,
+headerbar button.titlebutton.maximize,
+.titlebar button.titlebutton.close,
+.titlebar button.titlebutton.minimize,
+.titlebar button.titlebutton.maximize {{
+    min-width: 14px;
+    min-height: 14px;
+    padding: 0;
+    margin: 0 5px;
+    border-radius: 9999px;
+    border: 1px solid rgba(0, 0, 0, 0.26);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    background-image: none;
+}}
+headerbar button.titlebutton.close image,
+.titlebar button.titlebutton.close image {{
+    opacity: 0;
+    color: rgba(60, 8, 6, 0.82);
+    -gtk-icon-transform: scale(0.68);
+}}
+headerbar button.titlebutton.close:hover image,
+.titlebar button.titlebutton.close:hover image {{
+    opacity: 1;
+}}
+headerbar button.titlebutton.close,
+.titlebar button.titlebutton.close {{
+    background-color: #ff5f57;
+}}
+headerbar button.titlebutton.close:hover,
+.titlebar button.titlebutton.close:hover {{
+    background-color: #ff453a;
+}}
+"""
+    gtk3_css_path = XDG_CONFIG / "gtk-3.0" / "gtk.css"
+    if not gtk3_css_path.is_symlink():
+        gtk3_css_path.parent.mkdir(parents=True, exist_ok=True)
+        gtk3_css_path.write_text(gtk3_css, encoding="utf-8")
+
+    if shutil.which("gsettings"):
+        # Pulse color-scheme so running Libadwaita apps (like Nautilus) reload ~/.config/gtk-4.0/gtk.css live
+        subprocess.run(
+            ["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "'default'"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        for key, val in (
+            ("color-scheme", "'prefer-dark'"),
+            ("gtk-theme", f"'{gtk_theme}'"),
+            ("icon-theme", f"'{icon_theme}'"),
+            ("font-name", f"'{ui_font}'"),
+            ("cursor-theme", f"'{cursor_theme}'"),
+        ):
+            subprocess.run(
+                ["gsettings", "set", "org.gnome.desktop.interface", key, val],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+    # Restart background nautilus service if no Nautilus window is open so next launch has fresh CSS
+    if shutil.which("nautilus") and shutil.which("hyprctl"):
+        try:
+            clients_out = subprocess.run(["hyprctl", "clients", "-j"], capture_output=True, text=True).stdout
+            if "nautilus" not in clients_out.lower():
+                subprocess.run(["nautilus", "-q"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+    return cursor_theme, cursor_size
+
+
+def cmd_theme_apply(theme_id: str) -> int:
+    cmd_sync_theme_files()
+    tdir = THEMES_DIR / theme_id
+    tj = tdir / "theme.json"
+    if not tj.is_file():
+        print(f"Unknown theme: {theme_id}", file=sys.stderr)
+        return 1
+
+    theme_data = json.loads(tj.read_text(encoding="utf-8"))
+    state = load_state()
+    state["activeTheme"] = theme_id
+    remembered = state.get("lastWallpaperByTheme", {}).get(theme_id)
+    chosen_wall = remembered if (remembered and (WALLPAPERS_DIR / remembered).is_file()) else theme_data["defaultWallpaper"]
+    state.setdefault("lastWallpaperByTheme", {})[theme_id] = chosen_wall
+    save_state(state)
+
+    # Write active-theme.json watched reactively by Quickshell
+    active_payload = dict(theme_data)
+    active_payload["activeWallpaper"] = chosen_wall
+    atomic_write_json(ACTIVE_THEME_JSON, active_payload)
+
+    # Write generated active theme files into mutable XDG_STATE_HOME/dynamite/current/
+    # so GNU Stow symlinks in ~/.config are NEVER overwritten or mutated on palette switches!
+    current_dir = STATE_DIR / "current"
+    current_dir.mkdir(parents=True, exist_ok=True)
+    rofi_rasi = render_rofi_theme(theme_data)
+    atomic_write_text(tdir / "rofi-theme.rasi", rofi_rasi)
+    atomic_write_text(current_dir / "kitty-theme.conf", (tdir / "kitty-theme.conf").read_text(encoding="utf-8"))
+    atomic_write_text(current_dir / "rofi-theme.rasi", rofi_rasi)
+    atomic_write_text(current_dir / "starship.toml", (tdir / "starship.toml").read_text(encoding="utf-8"))
+    atomic_write_text(current_dir / "hypr-theme.lua", (tdir / "hypr-theme.lua").read_text(encoding="utf-8"))
+    atomic_write_text(current_dir / "hyprlock-theme.conf", (tdir / "hyprlock-theme.conf").read_text(encoding="utf-8"))
+    safe_rel_symlink(tdir / "spicetify-color.ini", XDG_CONFIG / "spicetify" / "Themes" / "theme" / "color.ini")
+
+    # Apply wallpaper and update current_wallpaper link for hyprlock
+    apply_wallpaper_file(chosen_wall, remember_for_theme=theme_id)
+
+    # Update GTK preferences
+    resolved_cursor, resolved_cursor_sz = update_gtk_settings(theme_data)
+
+    # Live-reload Kitty instances via remote control socket + SIGUSR1
+    if shutil.which("kitty"):
+        subprocess.run(
+            ["kitty", "@", "--to", "unix:@dynamite-kitty", "set-colors", "--all", "--configured", str(tdir / "kitty-theme.conf")],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    try:
+        res = subprocess.run(["pgrep", "-x", "kitty"], capture_output=True, text=True)
+        for line in res.stdout.splitlines():
+            if line.strip().isdigit():
+                os.kill(int(line.strip()), signal.SIGUSR1)
+    except Exception:
+        pass
+
+    # Live-reload Hyprland & cursor
+    if shutil.which("hyprctl"):
+        subprocess.run(["hyprctl", "reload", "config-only"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            ["hyprctl", "setcursor", resolved_cursor, str(resolved_cursor_sz)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
+    # Live-reload Spicetify if installed & backed up
+    spicetify_bin = shutil.which("spicetify") or str(HOME / ".local" / "bin" / "spicetify")
+    if Path(spicetify_bin).is_file():
+        subprocess.Popen(
+            [spicetify_bin, "apply", "-n"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+    notify_qs_ipc("shell", "refreshState")
+    print(json.dumps({"ok": True, "theme": theme_id, "wallpaper": chosen_wall}))
+    return 0
+
+
+def find_backlight_dir() -> Path | None:
+    bl_root = Path("/sys/class/backlight")
+    if not bl_root.is_dir():
+        return None
+    dirs = sorted(bl_root.iterdir())
+    return dirs[0] if dirs else None
+
+
+def get_brightness_info() -> dict[str, Any]:
+    bl = find_backlight_dir()
+    if not bl:
+        return {"available": False, "percent": 0, "device": ""}
+    try:
+        cur = int((bl / "brightness").read_text().strip())
+        mx = int((bl / "max_brightness").read_text().strip())
+        pct = round((cur * 100.0) / mx) if mx > 0 else 0
+        return {"available": True, "percent": max(0, min(100, pct)), "raw": cur, "max": mx, "device": bl.name}
+    except Exception:
+        return {"available": False, "percent": 0, "device": ""}
+
+
+def set_brightness_percent(pct: int, trigger_osd: bool = True) -> dict[str, Any]:
+    info = get_brightness_info()
+    if not info["available"]:
+        return info
+    pct = max(1, min(100, pct))
+    raw = max(1, round((pct / 100.0) * info["max"]))
+    dev = info["device"]
+
+    ok = False
+    if shutil.which("brightnessctl"):
+        ok = subprocess.run(["brightnessctl", "set", f"{pct}%"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    if not ok and shutil.which("busctl"):
+        ok = subprocess.run(
+            [
+                "busctl", "call", "org.freedesktop.login1",
+                "/org/freedesktop/login1/session/auto",
+                "org.freedesktop.login1.Session", "SetBrightness",
+                "ssu", "backlight", dev, str(raw),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        ).returncode == 0
+
+    updated = get_brightness_info()
+    if trigger_osd and ok:
+        notify_qs_ipc("osd", "showBrightness", str(updated["percent"]))
+    return updated
+
+
+def get_wifi_status(rescan: bool = False) -> dict[str, Any]:
+    if not shutil.which("nmcli"):
+        return {"available": False, "enabled": False, "connected": False, "ssid": "", "signal": 0, "networks": []}
+    radio = subprocess.run(["nmcli", "-t", "-f", "WIFI", "radio"], capture_output=True, text=True)
+    enabled = "enabled" in radio.stdout.strip().lower()
+    ssid = ""
+    strength = 0
+    networks: list[dict[str, Any]] = []
+    if enabled:
+        res = subprocess.run(
+            ["nmcli", "-t", "-f", "IN-USE,SIGNAL,SECURITY,SSID", "dev", "wifi", "list", "--rescan", "yes" if rescan else "no"],
+            capture_output=True,
+            text=True,
+            timeout=8,
+        )
+        seen: set[str] = set()
+        for line in res.stdout.splitlines():
+            parts = line.split(":", 3)
+            if len(parts) < 4:
+                continue
+            in_use = parts[0].strip() == "*"
+            try:
+                sig = int(parts[1].strip())
+            except ValueError:
+                sig = 0
+            sec = parts[2].strip()
+            net_ssid = parts[3].replace("\\:", ":").strip()
+            if not net_ssid:
+                continue
+            if in_use:
+                ssid = net_ssid
+                strength = sig
+            if net_ssid not in seen:
+                seen.add(net_ssid)
+                networks.append({"ssid": net_ssid, "signal": sig, "security": sec, "active": in_use})
+    return {
+        "available": True,
+        "enabled": enabled,
+        "connected": bool(ssid),
+        "ssid": ssid,
+        "signal": strength,
+        "networks": networks[:14],
+    }
+
+
+def get_bluetooth_status() -> dict[str, Any]:
+    svc = subprocess.run(["systemctl", "is-active", "bluetooth"], capture_output=True, text=True)
+    svc_active = svc.stdout.strip() == "active"
+    btctl = shutil.which("bluetoothctl")
+    if not svc_active or not btctl:
+        return {"available": False, "enabled": False, "connectedName": "", "reason": "Serviço BlueZ inativo"}
+    show = subprocess.run([btctl, "show"], capture_output=True, text=True, timeout=2)
+    powered = "Powered: yes" in show.stdout
+    conn_name = ""
+    if powered:
+        devs = subprocess.run([btctl, "devices", "Connected"], capture_output=True, text=True, timeout=2)
+        first = devs.stdout.strip().splitlines()
+        if first:
+            parts = first[0].split(" ", 2)
+            if len(parts) == 3:
+                conn_name = parts[2]
+    return {"available": True, "enabled": powered, "connectedName": conn_name, "reason": ""}
+
+
+def find_nightlight_bin() -> str | None:
+    for name in ("hyprsunset", "wlsunset", "gammastep"):
+        if shutil.which(name):
+            return name
+    return None
+
+
+def get_nightlight_status() -> dict[str, Any]:
+    tool = find_nightlight_bin()
+    if not tool:
+        return {"available": False, "enabled": False, "tool": "", "reason": "Instale hyprsunset ou wlsunset"}
+    running = subprocess.run(["pgrep", "-x", tool], stdout=subprocess.DEVNULL).returncode == 0
+    return {"available": True, "enabled": running, "tool": tool, "reason": ""}
+
+
+def main(argv: list[str]) -> int:
+    ensure_session_env()
+    if len(argv) < 2:
+        print("Usage: dynamite-ctl <sync-theme-files|theme|wallpaper|settings|brightness|volume|wifi|bluetooth|nightlight|notify|status>", file=sys.stderr)
+        return 1
+
+    cmd = argv[1]
+    sub = argv[2] if len(argv) > 2 else ""
+
+    if cmd == "sync-theme-files":
+        return cmd_sync_theme_files()
+
+    if cmd == "theme":
+        if sub == "list":
+            cmd_sync_theme_files()
+            idx = json.loads((THEMES_DIR / "index.json").read_text(encoding="utf-8"))
+            walls = {w["name"]: w for w in list_wallpapers()}
+            for item in idx.get("themes", []):
+                dw = item.get("defaultWallpaper", "")
+                winfo = walls.get(dw, {})
+                item["wallpaperPath"] = winfo.get("path", str(WALLPAPERS_DIR / dw))
+                item["previewThumb"] = winfo.get("thumb", str(WALLPAPERS_DIR / dw))
+            state = load_state()
+            idx["activeTheme"] = state.get("activeTheme", "sapphire")
+            idx["lastWallpaperByTheme"] = state.get("lastWallpaperByTheme", {})
+            print(json.dumps(idx))
+            return 0
+        if sub == "apply" and len(argv) > 3:
+            return cmd_theme_apply(argv[3])
+        if sub == "get":
+            print(json.dumps(load_state()))
+            return 0
+
+    if cmd == "wallpaper":
+        if sub == "list":
+            state = load_state()
+            active_t = state.get("activeTheme", "sapphire")
+            cur = state.get("lastWallpaperByTheme", {}).get(active_t, "")
+            print(json.dumps({"wallpapers": list_wallpapers(), "current": cur}))
+            return 0
+        if sub == "restore":
+            state = load_state()
+            active_t = state.get("activeTheme", "sapphire")
+            wall = state.get("lastWallpaperByTheme", {}).get(active_t, "")
+            if not wall or not (WALLPAPERS_DIR / wall).is_file():
+                tj = THEMES_DIR / active_t / "theme.json"
+                if tj.is_file():
+                    wall = json.loads(tj.read_text(encoding="utf-8")).get("defaultWallpaper", "")
+            if not wall or not (WALLPAPERS_DIR / wall).is_file():
+                walls = list_wallpapers()
+                wall = walls[0]["name"] if walls else ""
+            ok = apply_wallpaper_file(wall, remember_for_theme=active_t) if wall else False
+            print(json.dumps({"ok": ok, "wallpaper": wall}))
+            return 0 if ok else 1
+        if sub == "set" and len(argv) > 3:
+            ok = apply_wallpaper_file(argv[3])
+            notify_qs_ipc("shell", "refreshState")
+            print(json.dumps({"ok": ok, "wallpaper": argv[3]}))
+            return 0 if ok else 1
+
+    if cmd == "settings":
+        state = load_state()
+        if sub == "get":
+            print(json.dumps(state))
+            return 0
+        if sub == "set" and len(argv) > 4:
+            key, raw_val = argv[3], argv[4]
+            if key not in DEFAULT_STATE or key == "lastWallpaperByTheme":
+                print(f"Invalid setting key: {key}", file=sys.stderr)
+                return 1
+            if isinstance(DEFAULT_STATE[key], bool):
+                state[key] = raw_val.lower() in ("1", "true", "yes", "on")
+            elif isinstance(DEFAULT_STATE[key], float):
+                state[key] = max(0.0, min(1.0, float(raw_val)))
+            elif isinstance(DEFAULT_STATE[key], int):
+                state[key] = int(raw_val)
+            else:
+                state[key] = raw_val
+            save_state(state)
+            notify_qs_ipc("shell", "refreshState")
+            print(json.dumps(state))
+            return 0
+
+    if cmd == "brightness":
+        if sub == "get":
+            print(json.dumps(get_brightness_info()))
+            return 0
+        if sub == "set" and len(argv) > 3:
+            no_osd = "--no-osd" in argv[4:]
+            print(json.dumps(set_brightness_percent(int(float(argv[3])), trigger_osd=not no_osd)))
+            return 0
+        if sub == "step" and len(argv) > 3:
+            info = get_brightness_info()
+            delta = int(argv[3])
+            print(json.dumps(set_brightness_percent(info["percent"] + delta, trigger_osd=True)))
+            return 0
+
+    if cmd == "volume":
+        if sub == "step" and len(argv) > 3:
+            step = argv[3]
+            if re.fullmatch(r"[+-]?\d+", step):
+                val = abs(int(step))
+                op = f"{val}%-" if step.startswith("-") else f"{val}%+"
+                subprocess.run(["wpctl", "set-volume", "-l", "1.5", "@DEFAULT_AUDIO_SINK@", op])
+                notify_qs_ipc("osd", "showVolume")
+                return 0
+        if sub == "mute":
+            subprocess.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+            notify_qs_ipc("osd", "showVolume")
+            return 0
+        if sub == "mic-mute":
+            subprocess.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"])
+            return 0
+
+    if cmd == "wifi":
+        if sub == "status":
+            print(json.dumps(get_wifi_status(rescan=False)))
+            return 0
+        if sub == "scan":
+            print(json.dumps(get_wifi_status(rescan=True)))
+            return 0
+        if sub == "toggle":
+            st = get_wifi_status()
+            if st["available"]:
+                subprocess.run(["nmcli", "radio", "wifi", "off" if st["enabled"] else "on"])
+            print(json.dumps(get_wifi_status()))
+            return 0
+        if sub == "connect" and len(argv) > 3:
+            ssid = argv[3]
+            res = subprocess.run(["nmcli", "dev", "wifi", "connect", ssid], capture_output=True, text=True)
+            print(json.dumps({"ok": res.returncode == 0, "message": res.stdout.strip() or res.stderr.strip()}))
+            return 0 if res.returncode == 0 else 1
+
+    if cmd == "notify" and len(argv) > 2:
+        helper = DOTFILES / "scripts" / "notify-send"
+        return subprocess.call([sys.executable, str(helper), *argv[2:]])
+
+    if cmd == "bluetooth":
+        if sub == "status":
+            print(json.dumps(get_bluetooth_status()))
+            return 0
+        if sub == "toggle":
+            st = get_bluetooth_status()
+            if st["available"]:
+                subprocess.run(["bluetoothctl", "power", "off" if st["enabled"] else "on"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            print(json.dumps(get_bluetooth_status()))
+            return 0
+
+    if cmd == "nightlight":
+        if sub == "status":
+            print(json.dumps(get_nightlight_status()))
+            return 0
+        if sub == "toggle":
+            st = get_nightlight_status()
+            if st["available"]:
+                tool = st["tool"]
+                if st["enabled"]:
+                    subprocess.run(["pkill", "-x", tool])
+                else:
+                    args = [tool, "-t", "4200"] if tool == "hyprsunset" else ([tool, "-T", "4500"] if tool == "wlsunset" else [tool, "-O", "4200"])
+                    subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            print(json.dumps(get_nightlight_status()))
+            return 0
+
+    if cmd == "status":
+        print(json.dumps({
+            "brightness": get_brightness_info(),
+            "wifi": get_wifi_status(),
+            "bluetooth": get_bluetooth_status(),
+            "nightlight": get_nightlight_status(),
+            "settings": load_state(),
+        }))
+        return 0
+
+    print(f"Unknown command: {' '.join(argv[1:])}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

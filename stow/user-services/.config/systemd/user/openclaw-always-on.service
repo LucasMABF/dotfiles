@@ -1,0 +1,13 @@
+[Unit]
+Description=OpenClaw Homelab Always-On Inhibitor (blocks lid-switch & idle suspend)
+Documentation=man:systemd-inhibit(1)
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/systemd-inhibit --what=handle-lid-switch:idle:sleep --who="OpenClaw Always-On" --why="Keep OpenClaw Gateway and Antigravity running when lid closes or system is idle" --mode=block /usr/bin/sleep infinity
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,21 @@
+/* Generated from emerald/theme.json — Dynamite Desktop */
+* {
+  bg0     : #080c0a;
+  bg1     : #0f1714;
+  bg2     : #1e2e27;
+  bg3     : #253a31;
+
+  fg0     : #ecfdf5;
+  fg1     : #8da89c;
+  fg2     : #8da89c;
+
+  red     : #f43f5e;
+  green   : #34d399;
+  yellow  : #f59e0b;
+  blue    : #10b981;
+  magenta : #34d399;
+  cyan    : #34d399;
+
+  accent  : #10b981;
+  urgent  : #f59e0b;
+}

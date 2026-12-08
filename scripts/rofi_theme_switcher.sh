@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-
-theme=$(find "$HOME/dotfiles/themes/" -mindepth 1 -maxdepth 1 -type d -printf "%f\n" | rofi -dmenu -i -p "Select theme:" 2>/dev/null )
-
-if [ -n "$theme" ]; then
-  python ~/dotfiles/scripts/theme_picker.py $theme
+# Opens Dynamite Quickshell theme selector, falling back to Rofi + dynamite-ctl
+if "$HOME/.local/bin/qs" ipc call island themes >/dev/null 2>&1 || qs ipc call island themes >/dev/null 2>&1; then
+    exit 0
 fi
+theme=$(printf "obsidian\nemerald\nsapphire\n" | rofi -dmenu -i -p "Select theme:" 2>/dev/null)
+[[ -n "$theme" ]] && "$HOME/dotfiles/scripts/dynamite-ctl" theme apply "$theme"

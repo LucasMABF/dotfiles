@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="backGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <linearGradient id="frontGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <!-- Folder back tab -->
+  <path d="M8 14c0-3.3 2.7-6 6-6h13.5c2 0 3.8 1 4.9 2.6L35 14h15c3.3 0 6 2.7 6 6v26c0 3.3-2.7 6-6 6H14c-3.3 0-6-2.7-6-6V14z" fill="url(#backGrad)"/>
+  <!-- Subtle paper sheet -->
+  <rect x="13" y="18" width="38" height="10" rx="3" fill="#eff6ff" opacity="0.9"/>
+  <!-- Folder front -->
+  <rect x="6" y="22" width="52" height="32" rx="7" fill="url(#frontGrad)"/>
+  <!-- Top highlight -->
+  <path d="M13 22.7h38c3.5 0 6.3 2.8 6.3 6.3v1H6.7v-1c0-3.5 2.8-6.3 6.3-6.3z" fill="#93c5fd" opacity="0.35"/>
+</svg>

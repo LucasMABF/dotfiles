@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""
+audit-symlinks — Strict GNU Stow symlink auditor for arch_dotfiles.
+
+Verifies for every managed file across active packages:
+  1. Installed destination exists as a symbolic link.
+  2. Link chain resolves without cycles.
+  3. Resolved target exists on disk.
+  4. Canonical resolved path matches canonical expected source in stow/<pkg>/...
+     (handling legitimate internal package aliases such as XCursor shape aliases).
+  5. Does not point through or into backups, temporary paths, or another checkout.
+  6. Origin belongs to the expected Stow package.
+  7. Shared intermediate directories remain real directories (--no-folding respected).
+  8. Read and execution permissions are valid.
+  9. No broken or obsolete symlinks pointing into arch_dotfiles/stow exist in managed dirs.
+
+Exits with code 0 ONLY when 100% of checks pass; exits non-zero otherwise.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+
+def load_packages(manifest: Path, selected: list[str]) -> list[str]:
+    if selected:
+        return selected
+    if not manifest.is_file():
+        raise FileNotFoundError(f"Manifesto não encontrado: {manifest}")
+    pkgs: list[str] = []
+    for raw in manifest.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            pkgs.append(line)
+    return pkgs
+
+
+def resolve_chain_no_cycles(path: Path, max_hops: int = 40) -> tuple[bool, list[str], str]:
+    """Walk symlink hops manually to detect cycles and inspect intermediate hops."""
+    seen: set[str] = set()
+    hops: list[str] = []
+    cur = path
+    for _ in range(max_hops):
+        key = str(cur)
+        if key in seen:
+            return False, hops, f"Ciclo de symlink detectado em {cur}"
+        seen.add(key)
+        if not os.path.islink(cur):
+            return True, hops, str(cur)
+        raw_target = os.readlink(cur)
+        hops.append(raw_target)
+        if os.path.isabs(raw_target):
+            cur = Path(os.path.normpath(raw_target))
+        else:
+            cur = Path(os.path.normpath(os.path.join(os.path.dirname(str(cur)), raw_target)))
+    return False, hops, f"Excedido limite de {max_hops} saltos de symlink"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Audita links simbólicos gerenciados pelo GNU Stow.")
+    parser.add_argument("--target", default=os.environ.get("HOME", "/home/dan"), help="Diretório alvo (padrão: $HOME)")
+    parser.add_argument("--report", default="", help="Caminho opcional para salvar relatório Markdown")
+    parser.add_argument("packages", nargs="*", help="Pacotes específicos (padrão: manifests/packages.txt)")
+    args = parser.parse_args()
+
+    repo = Path(os.path.realpath(Path(__file__).resolve().parent.parent))
+    stow_dir = repo / "stow"
+    manifest = repo / "manifests" / "packages.txt"
+    target_root = Path(os.path.realpath(args.target))
+
+    try:
+        packages = load_packages(manifest, args.packages)
+    except Exception as exc:
+        print(f"ERRO: {exc}", file=sys.stderr)
+        return 2
+
+    rows: list[tuple[str, str, str, str, str]] = []
+    errors: list[str] = []
+    checked_shared_dirs: set[Path] = set()
+    managed_parent_dirs: set[Path] = set()
+    expected_installed_set: set[Path] = set()
+
+    forbidden_fragments = ("dotfiles-backups", "/tmp/", ".bak", "etapa-00", "etapa-01")
+
+    for pkg in packages:
+        pkg_dir = stow_dir / pkg
+        if not pkg_dir.is_dir():
+            msg = f"[{pkg}] Diretório do pacote ausente: {pkg_dir}"
+            errors.append(msg)
+            rows.append((pkg, "-", str(pkg_dir), "-", f"FALHA: {msg}"))
+            continue
+
+        for root, dirs, files in os.walk(pkg_dir, followlinks=False):
+            root_path = Path(root)
+            rel_dir = root_path.relative_to(pkg_dir)
+
+            # Verify shared directories are real directories (--no-folding), not symlinks
+            if str(rel_dir) != ".":
+                inst_dir = target_root / rel_dir
+                managed_parent_dirs.add(inst_dir)
+                if inst_dir not in checked_shared_dirs:
+                    checked_shared_dirs.add(inst_dir)
+                    if os.path.islink(inst_dir):
+                        msg = f"[{pkg}] Diretório compartilhado dobrado (symlink em vez de dir real): {inst_dir}"
+                        errors.append(msg)
+                    elif not inst_dir.is_dir():
+                        msg = f"[{pkg}] Diretório compartilhado ausente: {inst_dir}"
+                        errors.append(msg)
+
+            # In --no-folding mode, directory entries inside stow_dir that are themselves symlinks (if any)
+            entries: list[Path] = [root_path / f for f in sorted(files)]
+            for d in sorted(dirs):
+                dp = root_path / d
+                if os.path.islink(dp):
+                    entries.append(dp)
+
+            for src_entry in entries:
+                rel_file = src_entry.relative_to(pkg_dir)
+                installed = target_root / rel_file
+                expected_installed_set.add(installed)
+                managed_parent_dirs.add(installed.parent)
+
+                is_internal_alias = os.path.islink(src_entry)
+                expected_canonical = os.path.realpath(src_entry)
+                expected_origin_str = str(src_entry)
+
+                # 1. Destination must exist as a symlink
+                if not os.path.islink(installed):
+                    state_desc = "arquivo/diretório regular" if installed.exists() else "ausente"
+                    res = f"FALHA: destino não é symlink ({state_desc})"
+                    errors.append(f"[{pkg}] {installed}: {res}")
+                    rows.append((pkg, str(installed), expected_origin_str, "-", res))
+                    continue
+
+                # 2. Cycle-free resolution
+                ok_chain, hops, chain_end = resolve_chain_no_cycles(installed)
+                if not ok_chain:
+                    res = f"FALHA: {chain_end}"
+                    errors.append(f"[{pkg}] {installed}: {res}")
+                    rows.append((pkg, str(installed), expected_origin_str, "CICLO", res))
+                    continue
+
+                # 3. Target existence
+                if not os.path.exists(installed):
+                    res = f"FALHA: link quebrado (alvo ausente: {chain_end})"
+                    errors.append(f"[{pkg}] {installed}: {res}")
+                    rows.append((pkg, str(installed), expected_origin_str, chain_end, res))
+                    continue
+
+                resolved_canonical = os.path.realpath(installed)
+
+                # 4. Canonical target comparison
+                if resolved_canonical != expected_canonical:
+                    res = f"FALHA: destino canônico divergente (esperado {expected_canonical})"
+                    errors.append(f"[{pkg}] {installed}: {res} != {resolved_canonical}")
+                    rows.append((pkg, str(installed), expected_origin_str, resolved_canonical, res))
+                    continue
+
+                # 5. Check hops and canonical target against backups / tmp / wrong checkout
+                bad_hop = None
+                for hop in hops:
+                    for frag in forbidden_fragments:
+                        if frag in hop:
+                            bad_hop = f"salto inválido '{hop}' contém '{frag}'"
+                            break
+                    # Ensure primary symlink does not route through legacy ~/dotfiles compatibility link
+                    if "/dotfiles/" in hop.replace("\\", "/") and "/arch_dotfiles/" not in hop.replace("\\", "/"):
+                        bad_hop = f"aponta para checkout legado em vez de arch_dotfiles/stow ({hop})"
+                if bad_hop:
+                    res = f"FALHA: {bad_hop}"
+                    errors.append(f"[{pkg}] {installed}: {res}")
+                    rows.append((pkg, str(installed), expected_origin_str, resolved_canonical, res))
+                    continue
+
+                # 6. Verify canonical origin lives inside expected package directory
+                pkg_prefix = str(os.path.realpath(pkg_dir)) + os.sep
+                if not resolved_canonical.startswith(pkg_prefix):
+                    res = f"FALHA: origem fora do pacote '{pkg}'"
+                    errors.append(f"[{pkg}] {installed}: {res} ({resolved_canonical})")
+                    rows.append((pkg, str(installed), expected_origin_str, resolved_canonical, res))
+                    continue
+
+                # 8. Permissions check (readable; executable when in .local/bin or source has +x)
+                if not os.access(resolved_canonical, os.R_OK):
+                    res = "FALHA: sem permissão de leitura"
+                    errors.append(f"[{pkg}] {installed}: {res}")
+                    rows.append((pkg, str(installed), expected_origin_str, resolved_canonical, res))
+                    continue
+
+                src_mode = os.stat(resolved_canonical).st_mode
+                needs_exec = (".local/bin/" in str(rel_file).replace("\\", "/")) or bool(src_mode & 0o111)
+                if needs_exec and not os.access(resolved_canonical, os.X_OK):
+                    res = "FALHA: permissão de execução ausente"
+                    errors.append(f"[{pkg}] {installed}: {res}")
+                    rows.append((pkg, str(installed), expected_origin_str, resolved_canonical, res))
+                    continue
+
+                label = "OK (alias interno)" if is_internal_alias else "OK"
+                rows.append((pkg, str(installed), expected_origin_str, resolved_canonical, label))
+
+    # 9. Scan managed parent directories for broken or obsolete symlinks introduced by arch_dotfiles/stow
+    for mdir in sorted(managed_parent_dirs):
+        if not mdir.is_dir() or os.path.islink(mdir):
+            continue
+        for entry in sorted(mdir.iterdir()):
+            if entry in expected_installed_set or not os.path.islink(entry):
+                continue
+            raw_link = os.readlink(entry)
+            # Flag broken links in managed config folders or obsolete links pointing into arch_dotfiles/stow
+            points_to_stow = ("arch_dotfiles/stow" in raw_link)
+            is_broken = not os.path.exists(entry)
+            if points_to_stow or (is_broken and ("dotfiles" in raw_link or "arch_dotfiles" in raw_link)):
+                msg = f"Link quebrado ou obsoleto no escopo gerenciado: {entry} -> {raw_link}"
+                errors.append(msg)
+                rows.append(("OBSOLETO", str(entry), "-", raw_link, f"FALHA: {msg}"))
+
+    # Format report
+    total = len(rows)
+    ok_count = sum(1 for r in rows if r[4].startswith("OK"))
+    fail_count = len(errors)
+    status_str = "APROVADO" if fail_count == 0 else "REPROVADO"
+
+    md_lines = [
+        "# Relatório de Auditoria de Links Simbólicos (GNU Stow)",
+        "",
+        f"- **Repositório:** `{repo}`",
+        f"- **Destino auditado:** `{target_root}`",
+        f"- **Pacotes ativos ({len(packages)}):** `{', '.join(packages)}`",
+        f"- **Total verificado:** `{total}` | **OK:** `{ok_count}` | **Falhas:** `{fail_count}`",
+        f"- **Resultado global:** **{status_str}**",
+        "",
+        "| Pacote | Caminho instalado | Origem esperada | Destino resolvido | Resultado |",
+        "| :--- | :--- | :--- | :--- | :--- |",
+    ]
+    for pkg, inst, exp, res_path, outcome in rows:
+        md_lines.append(f"| `{pkg}` | `{inst}` | `{exp}` | `{res_path}` | {outcome} |")
+
+    if errors:
+        md_lines.extend(["", "## Detalhamento de Falhas", ""])
+        for err in errors:
+            md_lines.append(f"- {err}")
+
+    report_text = "\n".join(md_lines) + "\n"
+
+    if args.report:
+        report_path = Path(args.report)
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(report_text, encoding="utf-8")
+
+    print(f"==> [audit-symlinks] Status: {status_str} | Pacotes: {len(packages)} | Links OK: {ok_count}/{total} | Falhas: {fail_count}")
+    for pkg, inst, exp, res_path, outcome in rows:
+        mark = "OK  " if outcome.startswith("OK") else "FAIL"
+        print(f"  [{mark}] ({pkg}) {inst} -> {res_path} [{outcome}]")
+
+    if errors:
+        print("\nERROS DETECTADOS:", file=sys.stderr)
+        for err in errors:
+            print(f"  - {err}", file=sys.stderr)
+        return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

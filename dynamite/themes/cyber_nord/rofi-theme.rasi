@@ -1,0 +1,21 @@
+/* Generated from cyber_nord/theme.json — Dynamite Desktop */
+* {
+  bg0     : #0c1117;
+  bg1     : #121922;
+  bg2     : #233042;
+  bg3     : #324359;
+
+  fg0     : #e2e2e2;
+  fg1     : #9aa4b2;
+  fg2     : #9aa4b2;
+
+  red     : #e06c75;
+  green   : #98c379;
+  yellow  : #ffd580;
+  blue    : #25c6e8;
+  magenta : #00d6ff;
+  cyan    : #00d6ff;
+
+  accent  : #25c6e8;
+  urgent  : #ffd580;
+}

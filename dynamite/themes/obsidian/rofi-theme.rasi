@@ -1,0 +1,21 @@
+/* Generated from obsidian/theme.json — Dynamite Desktop */
+* {
+  bg0     : #0a0b0d;
+  bg1     : #121418;
+  bg2     : #242832;
+  bg3     : #2b303c;
+
+  fg0     : #f3f4f6;
+  fg1     : #9ca3af;
+  fg2     : #9ca3af;
+
+  red     : #ef4444;
+  green   : #22c55e;
+  yellow  : #f59e0b;
+  blue    : #e5e7eb;
+  magenta : #9ca3af;
+  cyan    : #9ca3af;
+
+  accent  : #e5e7eb;
+  urgent  : #f59e0b;
+}

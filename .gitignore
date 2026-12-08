@@ -1,0 +1,45 @@
+# Backups and temporary files
+*.bak
+*.orig
+*.swp
+*~
+backups/
+
+# Runtime caches and state
+.cache/
+__pycache__/
+*.pyc
+zcompdump*
+
+# History and sensitive files
+.histfile
+*history*
+.env
+.env.*
+!.env.example
+!*.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*secret*
+*token*
+id_rsa*
+id_ed25519*
+
+# Vaultwarden / Docker persistent volumes & SQLite databases (never commit)
+services/vaultwarden/vw-data/
+services/vaultwarden/certs/
+services/vaultwarden/backups/
+*.sqlite3
+*.sqlite3-*
+*.db
+
+# Heavy binary evidence recordings (kept locally in evidencias/, indexed in evidencias/indice.md)
+evidencias/**/*.mp4
+evidencias/**/*.mkv
+evidencias/**/*.webm
+evidencias/**/*.wav
+
+# Unversioned media backups
+wallpapers/animated_backup/

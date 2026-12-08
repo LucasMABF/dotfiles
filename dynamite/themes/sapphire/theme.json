@@ -1,0 +1,79 @@
+{
+  "id": "sapphire",
+  "name": "Sapphire",
+  "subtitle": "Escura com destaque azul",
+  "defaultWallpaper": "city.png",
+  "colors": {
+    "bg": "#080a10",
+    "surface": "#101420",
+    "surfaceAlt": "#171d2e",
+    "surfaceHover": "#20283e",
+    "border": "#28334e",
+    "text": "#eef2ff",
+    "textSecondary": "#8e9ab8",
+    "accent": "#3b82f6",
+    "accentSecondary": "#60a5fa",
+    "accentMuted": "#1b3264",
+    "accentText": "#f8fafc",
+    "error": "#f87171",
+    "warning": "#fbbf24",
+    "success": "#34d399"
+  },
+  "typography": {
+    "uiFont": "Inter",
+    "monoFont": "JetBrainsMono Nerd Font Mono",
+    "baseSize": 13,
+    "monoSize": 13
+  },
+  "metrics": {
+    "radiusSmall": 8,
+    "radiusMedium": 14,
+    "radiusLarge": 24,
+    "radiusPill": 999,
+    "spacing": 10,
+    "padding": 14,
+    "borderWidth": 2,
+    "gapsIn": 5,
+    "gapsOut": 14
+  },
+  "animation": {
+    "bounce": 0.35,
+    "spring": 4.2,
+    "damping": 0.72,
+    "durationFast": 140,
+    "durationMed": 220
+  },
+  "gtk": {
+    "theme": "Tokyonight-Dark",
+    "iconTheme": "Tokyonight-Moon",
+    "cursorTheme": "catppuccin-mocha-dark-cursors",
+    "cursorSize": 28
+  },
+  "terminal": {
+    "background": "#080a10",
+    "foreground": "#eef2ff",
+    "selectionBg": "#1e325c",
+    "selectionFg": "#eef2ff",
+    "cursor": "#60a5fa",
+    "cursorText": "#080a10",
+    "url": "#60a5fa",
+    "ansi": [
+      "#101420",
+      "#f87171",
+      "#34d399",
+      "#fbbf24",
+      "#3b82f6",
+      "#a78bfa",
+      "#38bdf8",
+      "#cbd5e1",
+      "#475569",
+      "#fca5a5",
+      "#6ee7b7",
+      "#fde68a",
+      "#60a5fa",
+      "#c4b5fd",
+      "#7dd3fc",
+      "#ffffff"
+    ]
+  }
+}

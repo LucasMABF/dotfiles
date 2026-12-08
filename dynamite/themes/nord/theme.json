@@ -1,0 +1,79 @@
+{
+  "id": "nord",
+  "name": "Nord",
+  "subtitle": "Ártica suave Frost e Aurora",
+  "defaultWallpaper": "mojave.png",
+  "colors": {
+    "bg": "#242933",
+    "surface": "#2e3440",
+    "surfaceAlt": "#3b4252",
+    "surfaceHover": "#434c5e",
+    "border": "#4c566a",
+    "text": "#eceff4",
+    "textSecondary": "#d8dee9",
+    "accent": "#88c0d0",
+    "accentSecondary": "#81a1c1",
+    "accentMuted": "#344958",
+    "accentText": "#242933",
+    "error": "#bf616a",
+    "warning": "#ebcb8b",
+    "success": "#a3be8c"
+  },
+  "typography": {
+    "uiFont": "Inter",
+    "monoFont": "JetBrainsMono Nerd Font Mono",
+    "baseSize": 13,
+    "monoSize": 13
+  },
+  "metrics": {
+    "radiusSmall": 8,
+    "radiusMedium": 14,
+    "radiusLarge": 24,
+    "radiusPill": 999,
+    "spacing": 10,
+    "padding": 14,
+    "borderWidth": 2,
+    "gapsIn": 5,
+    "gapsOut": 14
+  },
+  "animation": {
+    "bounce": 0.35,
+    "spring": 4.2,
+    "damping": 0.72,
+    "durationFast": 140,
+    "durationMed": 220
+  },
+  "gtk": {
+    "theme": "Colloid-Dark-Nord",
+    "iconTheme": "NordArc-Icons",
+    "cursorTheme": "Nordzy-cursors",
+    "cursorSize": 28
+  },
+  "terminal": {
+    "background": "#2e3440",
+    "foreground": "#d8dee9",
+    "selectionBg": "#434c5e",
+    "selectionFg": "#d8dee9",
+    "cursor": "#d8dee9",
+    "cursorText": "#3b4252",
+    "url": "#88c0d0",
+    "ansi": [
+      "#3b4252",
+      "#bf616a",
+      "#a3be8c",
+      "#ebcb8b",
+      "#81a1c1",
+      "#b48ead",
+      "#88c0d0",
+      "#e5e9f0",
+      "#4c566a",
+      "#bf616a",
+      "#a3be8c",
+      "#d08770",
+      "#5e81ac",
+      "#b48ead",
+      "#8fbcbb",
+      "#eceff4"
+    ]
+  }
+}

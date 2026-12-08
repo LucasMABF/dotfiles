@@ -1,0 +1,10 @@
+[Unit]
+Description=Religa o monitor quando um cliente conecta no Sunshine
+
+[Service]
+ExecStart=/home/dan/dotfiles/scripts/sunshine-wake.sh
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

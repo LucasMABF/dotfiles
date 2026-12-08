@@ -1,0 +1,21 @@
+/* Generated from nord/theme.json — Dynamite Desktop */
+* {
+  bg0     : #242933;
+  bg1     : #2e3440;
+  bg2     : #434c5e;
+  bg3     : #4c566a;
+
+  fg0     : #eceff4;
+  fg1     : #d8dee9;
+  fg2     : #d8dee9;
+
+  red     : #bf616a;
+  green   : #a3be8c;
+  yellow  : #ebcb8b;
+  blue    : #88c0d0;
+  magenta : #81a1c1;
+  cyan    : #81a1c1;
+
+  accent  : #88c0d0;
+  urgent  : #ebcb8b;
+}

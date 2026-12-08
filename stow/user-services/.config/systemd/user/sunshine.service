@@ -1,0 +1,16 @@
+[Unit]
+Description=Sunshine self-hosted game stream host for Moonlight
+After=graphical-session.target
+
+[Service]
+Type=simple
+Environment=WAYLAND_DISPLAY=wayland-1
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+ExecStart=/usr/bin/sunshine
+MemoryHigh=900M
+MemoryMax=1400M
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

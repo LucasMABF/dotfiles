@@ -1,0 +1,79 @@
+{
+  "id": "cyber_nord",
+  "name": "Cyber Nord",
+  "subtitle": "Escura profunda com ciano neon",
+  "defaultWallpaper": "city.png",
+  "colors": {
+    "bg": "#0c1117",
+    "surface": "#121922",
+    "surfaceAlt": "#1a2330",
+    "surfaceHover": "#233042",
+    "border": "#324359",
+    "text": "#e2e2e2",
+    "textSecondary": "#9aa4b2",
+    "accent": "#25c6e8",
+    "accentSecondary": "#00d6ff",
+    "accentMuted": "#123847",
+    "accentText": "#081014",
+    "error": "#e06c75",
+    "warning": "#ffd580",
+    "success": "#98c379"
+  },
+  "typography": {
+    "uiFont": "Inter",
+    "monoFont": "JetBrainsMono Nerd Font Mono",
+    "baseSize": 13,
+    "monoSize": 13
+  },
+  "metrics": {
+    "radiusSmall": 8,
+    "radiusMedium": 14,
+    "radiusLarge": 24,
+    "radiusPill": 999,
+    "spacing": 10,
+    "padding": 14,
+    "borderWidth": 2,
+    "gapsIn": 5,
+    "gapsOut": 14
+  },
+  "animation": {
+    "bounce": 0.35,
+    "spring": 4.2,
+    "damping": 0.72,
+    "durationFast": 140,
+    "durationMed": 220
+  },
+  "gtk": {
+    "theme": "Tokyonight-Dark",
+    "iconTheme": "Tokyonight-Moon",
+    "cursorTheme": "catppuccin-mocha-dark-cursors",
+    "cursorSize": 28
+  },
+  "terminal": {
+    "background": "#0c1117",
+    "foreground": "#e2e2e2",
+    "selectionBg": "#1a2330",
+    "selectionFg": "#e2e2e2",
+    "cursor": "#00d6ff",
+    "cursorText": "#0c1117",
+    "url": "#25c6e8",
+    "ansi": [
+      "#0c1117",
+      "#e06c75",
+      "#98c379",
+      "#d19a66",
+      "#61afef",
+      "#c678dd",
+      "#25c6e8",
+      "#e2e2e2",
+      "#545862",
+      "#ff7b88",
+      "#b4d59a",
+      "#ffd580",
+      "#78c2ff",
+      "#d097eb",
+      "#00d6ff",
+      "#f6f7f9"
+    ]
+  }
+}

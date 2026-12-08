@@ -1,0 +1,73 @@
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  (use "git add/rm <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+	modified:   README.md
+	modified:   hyprland/.config/hypr/hypridle.conf
+	modified:   hyprland/.config/hypr/hyprland.conf
+	modified:   nvim/.config/nvim/lazy-lock.json
+	modified:   scripts/powermenu.sh
+	modified:   scripts/rofi_theme_switcher.sh
+	modified:   scripts/rofi_wallpaper_switcher.sh
+	modified:   spicetify/.config/spicetify/config-xpui.ini
+	modified:   themes/catppuccin_sapphire/hyprland/.config/hypr/theme.conf
+	modified:   themes/cyber_nord/hyprland/.config/hypr/theme.conf
+	modified:   themes/nord/hyprland/.config/hypr/theme.conf
+	modified:   themes/tokyo_night/btop/.config/btop/btop.conf
+	modified:   themes/tokyo_night/hyprland/.config/hypr/theme.conf
+	deleted:    wallpapers/gas_station.gif
+	modified:   zshrc/.zshrc
+
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	.gitignore
+	dynamite/
+	evidencias/
+	fontconfig/
+	hyprland/.config/hypr/.luarc.json
+	hyprland/.config/hypr/hyprland.lua
+	hyprland/.config/hypr/hyprlock_background.conf
+	hyprland/.config/hypr/keybinds.lua
+	kitty/
+	manifests/
+	quickshell/
+	scripts/airdrop.sh
+	scripts/apply-always-on-etc.sh
+	scripts/apply-perf-tuning.sh
+	scripts/audit-symlinks
+	scripts/bootstrap
+	scripts/display-switch.sh
+	scripts/dynamite-ctl
+	scripts/dynamite-session.sh
+	scripts/focus-or-launch-spotify.sh
+	scripts/freeze-bg.sh
+	scripts/hypr-max-windows.py
+	scripts/hypr-touch-gestures.py
+	scripts/install-dotfiles.sh
+	scripts/install-missing-packages.sh
+	scripts/lid-handler.sh
+	scripts/notify-send
+	scripts/open-web-tool.sh
+	scripts/power-mode.sh
+	scripts/screenrecord.sh
+	scripts/screenshot.sh
+	scripts/setup-cedilla.sh
+	scripts/stow-apply
+	scripts/stow-remove
+	scripts/sunshine-wake.sh
+	scripts/tailscale-wrapper.sh
+	scripts/tray-quit.sh
+	scripts/validate
+	stow/
+	system/
+	systemd/
+	themes/catppuccin_sapphire/hyprland/.config/hypr/theme.lua
+	themes/cyber_nord/hyprland/.config/hypr/theme.lua
+	themes/nord/hyprland/.config/hypr/theme.lua
+	themes/tokyo_night/hyprland/.config/hypr/theme.lua
+	wallpapers/gas_station.png
+	xcompose/
+
+no changes added to commit (use "git add" and/or "git commit -a")

@@ -1,0 +1,11 @@
+hypr
+quickshell
+kitty
+rofi
+zsh
+fontconfig
+xcompose
+fastfetch
+nvim
+user-services
+scripts

@@ -1,133 +1,114 @@
-# My Linux Workspace Config
+# arch_dotfiles — Arch Linux + Hyprland (Lua) + Quickshell ("Dynamite") + GNU Stow
 
-My personal configuration setup for my Linux desktop environment.
-Including config files for my window manager (Hyprland),
-Neovim setup, shells, and various desktop tools. 
+Repositório reproduzível de dotfiles para Arch Linux gerenciado com **GNU Stow (`--no-folding`)**, preservando o desktop **Quickshell Dynamite**, **Hyprland 0.57+ (configuração Lua)**, **SDDM + UWSM**, modo **Always-On Homelab** (Sunshine/Moonlight, Tailscale, OpenClaw) e separação rigorosa entre configuração estática versionada e estado mutável em tempo de execução.
 
-## Hyprland and desktop apps
+## Estrutura do Repositório
 
-Configuration for the Hyprland window manager and tools from the ecosystem,
-including hyprpaper, hypridle and hyprlock. 
-This setup also includes configuration for commonly used applications, such as
-waybar, rofi, kitty, swaync and spicetify.
-
-> **Note**: This config is designed to work with uwsm-managed sessions, and may require some
-> adjustments for all features to work properly without it.
-
-### Themes
-
-The config includes different desktop themes, which can be added, removed, or switched easily:
-
-- To add a theme make a folder inside the [themes directory](themes/)
-- To switch themes, use the `theme_picker.py` script, or the keybind `SUPER SHIFT + T`.
-
-There are also themes for firefox in [extra.md](extra.md).
-
-## Neovim
-
-Custom config using [NvChad](https://nvchad.com/), with additional bindings and plugins
-
-### Customization
-
-- Modify key mappings in [mappings.lua](nvim/.config/nvim/lua/mappings.lua)
-- Configure options in [options.lua](nvim/.config/nvim/lua/options.lua)
-- Configure LSPs in [lspconfig.lua](nvim/.config/nvim/lua/configs/lspconfig.lua)
-- Add or remove plugins in [plugins/init.lua](nvim/.config/nvim/lua/plugins/init.lua)
-- Set the theme in [chadrc.lua](nvim/.config/nvim/lua/chadrc.lua), or 
-run the `:Themes` command
-
-> **Note**: The `chadrc.lua` file is also located in the themes directory because it is managed
-> by the repo's theme functionality, check which one you are using before editing.
-
-## Zsh
-
-My Z-shell configuration using [Oh my zsh](https://ohmyz.sh/)
-
---- 
-
-## Screenshots
-
-![Catppuccin tiling](screenshots/catppuccin2.png)
-
-![Nord floating](screenshots/mojave1.png)
-
-![Tokyo Night floating](screenshots/tokyo_night.png)
-
-![Cyber Nord floating](screenshots/cyber_nord1.png)
-
----
-## instalation
-
-To use the configurations from this repository, you can copy the files to their intended locations.
-Alternatively, you can use `stow` to symlink each config to its proper path, which is the preferred approach. 
-You should also choose a desktop theme following the instructions above, as some programs might not work as expected without it.
-
-### example
-
-First be sure to have GNU stow installed.
-
-Then, you can just run the following command on the root of the repository, to apply neovim's configuration.
-
-```
-stow nvim --no-folding
+```text
+arch_dotfiles/
+├── README.md
+├── .gitignore
+├── manifests/
+│   └── packages.txt          # Lista explícita dos pacotes Stow ativos
+├── stow/                     # Pacotes GNU Stow (aplicados com --no-folding)
+│   ├── hypr/                 # ~/.config/hypr/ (Lua) + ~/.config/uwsm/
+│   ├── quickshell/           # ~/.config/quickshell/ (Dynamite Desktop Shell)
+│   ├── kitty/                # ~/.config/kitty/
+│   ├── rofi/                 # ~/.config/rofi/
+│   ├── zsh/                  # ~/.zshrc
+│   ├── fontconfig/           # ~/.config/fontconfig/
+│   ├── xcompose/             # ~/.XCompose + ~/.config/XCompose
+│   ├── fastfetch/            # ~/.config/fastfetch/
+│   ├── nvim/                 # ~/.config/nvim/
+│   ├── user-services/        # ~/.config/systemd/user/
+│   └── scripts/              # ~/.local/bin/ + ~/.local/share/applications/
+├── scripts/
+│   ├── bootstrap             # Preparação inicial não-destrutiva + Stow + auditoria
+│   ├── stow-apply            # Simulação e aplicação explícita (--no-folding)
+│   ├── stow-remove           # Remoção limpa de links simbólicos de pacotes
+│   ├── audit-symlinks        # Auditoria estrita dos links simbólicos (exit != 0 em falha)
+│   ├── validate              # Suíte completa: auditoria, ciclo em temp dir, idempotência e Hyprland
+│   └── dynamite-ctl          # Controlador de paletas, wallpapers, áudio, rede e estado mutável
+├── dynamite/themes/          # Definições base de paletas estáticas
+├── assets/cursor/            # Fontes e scripts de build reproduzível do tema de cursor
+├── services/vaultwarden/     # Template sanitizado Docker Compose para Vaultwarden
+├── system/                   # Templates de arquivos /etc (instalados separadamente, fora do Stow)
+├── docs/                     # Documentação complementar de arquitetura e manutenção
+└── evidencias/               # Relatórios, logs, capturas e vídeos por etapa (indice.md)
 ```
 
-That should link the configuration to the correct path. You can do the 
-same for any other config in this repository - just use the name of the file
-that contains the configuration.
+## Separação entre Configuração Estática e Estado Mutável
 
-> **note**: `--no-folding` can prevent some bugs, specially when using the theme_picker.
+Para evitar que trocas de paleta ou aplicativos sobrescrevam links simbólicos do GNU Stow:
+- **Configuração estática (versionada em `stow/`):** `hypr/theme.lua`, `hypr/hyprlock.conf`, `kitty/kitty.conf`, `rofi/config.rasi` e `zsh/.zshrc` permanecem imutáveis e carregam os temas via `include` / `source` / `loadfile` / `STARSHIP_CONFIG`.
+- **Estado mutável gerado em tempo de execução (fora do Git):** `~/.local/state/dynamite/current/` recebe atomicamente `hypr-theme.lua`, `hyprlock-theme.conf`, `kitty-theme.conf`, `rofi-theme.rasi` e `starship.toml` gerados por `scripts/dynamite-ctl`, além de `state.json`, `active-theme.json` e `current_wallpaper`.
+- **Segredos e dados persistentes:** `.env`, certificados TLS, tokens, chaves privadas, históricos e volumes SQLite do Vaultwarden são ignorados no `.gitignore` e mantidos fora da árvore versionada.
 
-### Extra observations
+## Operações com GNU Stow
 
-For other configurations, that can't be managed by this repo,
-and for additional information that doesn't fit in this README,
-please refer to [extra.md](extra.md)
+> **Importante:** Sempre execute os comandos como o usuário dono dos dotfiles (`dan`), **nunca com `sudo`**. Não mova o diretório `/home/dan/arch_dotfiles` após aplicar os links sem remover/reaplicar e auditar os pacotes.
 
----
-    
-## References
+### 1. Simular e aplicar todos os pacotes ativos (ou um pacote específico)
+```bash
+# Simular todos os pacotes listados em manifests/packages.txt
+~/arch_dotfiles/scripts/stow-apply --simulate
 
-- typecraft
+# Aplicar todos os pacotes ativos (simula automaticamente antes de aplicar)
+~/arch_dotfiles/scripts/stow-apply
 
-    - [YouTube](https://www.youtube.com/@typecraft_dev)
+# Aplicar apenas um pacote específico (ex.: kitty)
+~/arch_dotfiles/scripts/stow-apply kitty
+```
 
-    - [Hyprland Playlist](https://www.youtube.com/playlist?list=PLsz00TDipIfeDrFeSA56W1wPrYYg_Kd-b)
+### 2. Reaplicar pacotes quando necessário
+```bash
+# Reaplicar todos os pacotes ativos (--restow --no-folding)
+~/arch_dotfiles/scripts/stow-apply --restow
 
-    - [Neovim Playlist](https://www.youtube.com/playlist?list=PLsz00TDipIffreIaUNk64KxTIkQaGguqn)
+# Reaplicar um único pacote após adicionar novos arquivos nele
+~/arch_dotfiles/scripts/stow-apply --restow quickshell
+```
 
-    - [GitHub Repo](https://github.com/typecraft-dev/dotfiles/)
+### 3. Remover os links de um pacote com Stow
+```bash
+# Remover apenas os links de um pacote específico
+~/arch_dotfiles/scripts/stow-remove fastfetch
 
-- [Hyprland Wiki](https://wiki.hyprland.org/)
+# Simular remoção sem alterar o HOME
+~/arch_dotfiles/scripts/stow-remove --simulate fastfetch
+```
 
-- [NvChad Docs](https://nvchad.com/docs/quickstart/install)
+### 4. Auditar links simbólicos e validar integridade
+```bash
+# Executar auditoria estrita (retorna código != 0 em qualquer divergência)
+~/arch_dotfiles/scripts/audit-symlinks
 
-- [catppuccin](https://catppuccin.com/)
+# Salvar relatório Markdown completo
+~/arch_dotfiles/scripts/audit-symlinks --report ~/arch_dotfiles/evidencias/etapa-01/audit-symlinks-report.md
 
-- [catppuccin wallpapers](https://github.com/orangci/walls-catppuccin-mocha)
+# Executar suíte completa (auditoria + teste em diretório temporário + idempotência + Hyprland)
+~/arch_dotfiles/scripts/validate
+```
 
-- [Xakak's dotfiles](https://github.com/Xakak/dotfiles)
+### 5. Adicionar um novo pacote ao Stow
+1. Crie a estrutura espelhando o `$HOME` dentro de `stow/<novo-pacote>/` (ex.: `stow/rofimoji/.config/rofimoji/rofimoji.rc`).
+2. Se já existir arquivo regular no `$HOME`, faça backup fora do repositório (`~/.local/state/dotfiles-backups/`), compare o conteúdo, importe-o para `stow/<novo-pacote>/` e remova apenas o arquivo original já salvo.
+3. Simule primeiro: `~/arch_dotfiles/scripts/stow-apply --simulate <novo-pacote>`.
+4. Adicione `<novo-pacote>` em `manifests/packages.txt`.
+5. Aplique e audite: `~/arch_dotfiles/scripts/stow-apply <novo-pacote> && ~/arch_dotfiles/scripts/audit-symlinks`.
 
-- [nordic wallpapers](https://github.com/linuxdotexe/nordic-wallpapers)
+### 6. Restaurar a configuração anterior (Rollback Pré-Stow)
+Um backup integral pré-migração com manifesto SHA-256 encontra-se em:
+`~/.local/state/dotfiles-backups/etapa-01-pre-stow/`
+- `pre-stow-manifest.json`: hashes SHA-256, permissões e alvos originais de todos os itens migrados.
+- `home_files/`: cópia fiel dos arquivos anteriores do `$HOME`.
+- `dotfiles_repo_backup/`: snapshot completo do repositório anterior antes da reorganização para `arch_dotfiles`.
 
-- [NelloKudo's dotfiles](https://github.com/NelloKudo/hyprnord-dots/)
+Para reverter:
+```bash
+# 1. Remover todos os links gerenciados pelo Stow
+~/arch_dotfiles/scripts/stow-remove
 
-- [Nordzy-cursors](https://github.com/guillaumeboehm/Nordzy-cursors/)
-
-- [Spicetify comfy theme](https://github.com/Comfy-Themes/Spicetify/)
-
-- [Colloig GTK theme](https://github.com/vinceliuice/Colloid-gtk-theme)
-
-- [NordArc GTK icons](https://github.com/robertovernina/NordArc)
-
-- [gre0ut's dotfiles](https://github.com/grey0ut/dotfiles/)
-
-- [Tokyonight GTK theme](https://github.com/Fausto-Korpsvart/Tokyonight-GTK-Theme)
-
-- [sane1090x's setup](https://www.youtube.com/@sane1090x)
-
-- [rubyowo's dotfiles](https://github.com/rubyowo/dotfiles)
-
-- [Tokyonight.nvim repo](https://github.com/folke/tokyonight.nvim/blob/main/extras/discord/tokyonight_night.css)
-
-- [Tokyonight cava config](https://github.com/2nko/Cava-Tokyonight)
+# 2. Restaurar arquivos a partir de ~/.local/state/dotfiles-backups/etapa-01-pre-stow/home_files/
+cp -a ~/.local/state/dotfiles-backups/etapa-01-pre-stow/home_files/. ~/
+```

@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""
+notify-send — Lightweight freedesktop.org D-Bus notification sender via gdbus.
+Used automatically when system libnotify's /usr/bin/notify-send is absent,
+forwarding to /usr/bin/notify-send whenever installed.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+
+def ensure_dbus_env() -> None:
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        rt = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+        bus = Path(rt) / "bus"
+        if bus.exists():
+            os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={bus}"
+
+
+def gvariant_str(val: str) -> str:
+    return json.dumps(val, ensure_ascii=False)
+
+
+def main(argv: list[str]) -> int:
+    sys_bin = Path("/usr/bin/notify-send")
+    if sys_bin.is_file() and os.access(sys_bin, os.X_OK):
+        ensure_dbus_env()
+        return subprocess.call([str(sys_bin), *argv[1:]])
+
+    app_name = "Dynamite"
+    app_icon = ""
+    urgency_byte = 1  # 0=low, 1=normal, 2=critical
+    expire_ms = -1
+    replace_id = 0
+    print_id = False
+    actions_arg: list[str] = []
+    positional: list[str] = []
+
+    i = 1
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--":
+            positional.extend(argv[i + 1:])
+            break
+        if arg in ("-a", "--app-name") and i + 1 < len(argv):
+            app_name = argv[i + 1]
+            i += 2
+        elif arg.startswith("--app-name="):
+            app_name = arg.split("=", 1)[1]
+            i += 1
+        elif arg in ("-i", "--icon") and i + 1 < len(argv):
+            app_icon = argv[i + 1]
+            i += 2
+        elif arg.startswith("--icon="):
+            app_icon = arg.split("=", 1)[1]
+            i += 1
+        elif arg in ("-u", "--urgency") and i + 1 < len(argv):
+            u = argv[i + 1].strip().lower()
+            urgency_byte = 0 if u == "low" else (2 if u == "critical" else 1)
+            i += 2
+        elif arg.startswith("--urgency="):
+            u = arg.split("=", 1)[1].strip().lower()
+            urgency_byte = 0 if u == "low" else (2 if u == "critical" else 1)
+            i += 1
+        elif arg in ("-t", "--expire-time") and i + 1 < len(argv):
+            try:
+                expire_ms = int(argv[i + 1])
+            except ValueError:
+                pass
+            i += 2
+        elif arg.startswith("--expire-time="):
+            try:
+                expire_ms = int(arg.split("=", 1)[1])
+            except ValueError:
+                pass
+            i += 1
+        elif arg in ("-r", "--replace-id") and i + 1 < len(argv):
+            try:
+                replace_id = max(0, int(argv[i + 1]))
+            except ValueError:
+                pass
+            i += 2
+        elif arg in ("-A", "--action") and i + 1 < len(argv):
+            raw_act = argv[i + 1]
+            if "=" in raw_act:
+                k, v = raw_act.split("=", 1)
+                actions_arg.extend([gvariant_str(k), gvariant_str(v)])
+            else:
+                actions_arg.extend([gvariant_str(raw_act), gvariant_str(raw_act)])
+            i += 2
+        elif arg in ("-p", "--print-id"):
+            print_id = True
+            i += 1
+        elif arg in ("-c", "--category", "-h", "--hint") and i + 1 < len(argv):
+            i += 2
+        elif arg.startswith("-"):
+            i += 1
+        else:
+            positional.append(arg)
+            i += 1
+
+    if not positional:
+        print("Usage: notify-send [OPTIONS] <SUMMARY> [BODY]", file=sys.stderr)
+        return 1
+
+    summary = positional[0]
+    body = " ".join(positional[1:]) if len(positional) > 1 else ""
+
+    ensure_dbus_env()
+    actions_gv = f"[{', '.join(actions_arg)}]" if actions_arg else "@as []"
+    hints_gv = f"{{'urgency': <byte {urgency_byte}>}}"
+    res = subprocess.run(
+        [
+            "gdbus", "call", "--session",
+            "--dest", "org.freedesktop.Notifications",
+            "--object-path", "/org/freedesktop/Notifications",
+            "--method", "org.freedesktop.Notifications.Notify",
+            "--",
+            gvariant_str(app_name),
+            f"uint32 {replace_id}",
+            gvariant_str(app_icon),
+            gvariant_str(summary),
+            gvariant_str(body),
+            actions_gv,
+            hints_gv,
+            f"int32 {expire_ms}",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        sys.stderr.write(res.stderr)
+        return res.returncode
+
+    if print_id:
+        out = res.stdout.strip().strip("(),")
+        parts = out.split()
+        if parts:
+            print(parts[-1])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

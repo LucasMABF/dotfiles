@@ -1,0 +1,79 @@
+{
+  "id": "catppuccin_sapphire",
+  "name": "Catppuccin Sapphire",
+  "subtitle": "Mocha pastel com safira e menta",
+  "defaultWallpaper": "astronaut.png",
+  "colors": {
+    "bg": "#181825",
+    "surface": "#1e1e2e",
+    "surfaceAlt": "#313244",
+    "surfaceHover": "#45475a",
+    "border": "#585b70",
+    "text": "#cdd6f4",
+    "textSecondary": "#a6adc8",
+    "accent": "#74c7ec",
+    "accentSecondary": "#94e2d5",
+    "accentMuted": "#233b4d",
+    "accentText": "#11111b",
+    "error": "#f38ba8",
+    "warning": "#f9e2af",
+    "success": "#a6e3a1"
+  },
+  "typography": {
+    "uiFont": "Inter",
+    "monoFont": "JetBrainsMono Nerd Font Mono",
+    "baseSize": 13,
+    "monoSize": 13
+  },
+  "metrics": {
+    "radiusSmall": 8,
+    "radiusMedium": 14,
+    "radiusLarge": 24,
+    "radiusPill": 999,
+    "spacing": 10,
+    "padding": 14,
+    "borderWidth": 2,
+    "gapsIn": 5,
+    "gapsOut": 14
+  },
+  "animation": {
+    "bounce": 0.35,
+    "spring": 4.2,
+    "damping": 0.72,
+    "durationFast": 140,
+    "durationMed": 220
+  },
+  "gtk": {
+    "theme": "catppuccin-mocha-sapphire-standard",
+    "iconTheme": "AdwaitaModified",
+    "cursorTheme": "catppuccin-mocha-dark-cursors",
+    "cursorSize": 28
+  },
+  "terminal": {
+    "background": "#1e1e2e",
+    "foreground": "#cdd6f4",
+    "selectionBg": "#45475a",
+    "selectionFg": "#cdd6f4",
+    "cursor": "#f5e0dc",
+    "cursorText": "#1e1e2e",
+    "url": "#74c7ec",
+    "ansi": [
+      "#45475a",
+      "#f38ba8",
+      "#a6e3a1",
+      "#f9e2af",
+      "#89b4fa",
+      "#f5c2e7",
+      "#94e2d5",
+      "#bac2de",
+      "#585b70",
+      "#f38ba8",
+      "#a6e3a1",
+      "#f9e2af",
+      "#89b4fa",
+      "#f5c2e7",
+      "#94e2d5",
+      "#a6adc8"
+    ]
+  }
+}

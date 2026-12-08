@@ -1,0 +1,79 @@
+{
+  "id": "obsidian",
+  "name": "Obsidian",
+  "subtitle": "Neutra escura minimalista",
+  "defaultWallpaper": "mojave.png",
+  "colors": {
+    "bg": "#0a0b0d",
+    "surface": "#121418",
+    "surfaceAlt": "#1a1d24",
+    "surfaceHover": "#242832",
+    "border": "#2b303c",
+    "text": "#f3f4f6",
+    "textSecondary": "#9ca3af",
+    "accent": "#e5e7eb",
+    "accentSecondary": "#9ca3af",
+    "accentMuted": "#2d323e",
+    "accentText": "#0a0b0d",
+    "error": "#ef4444",
+    "warning": "#f59e0b",
+    "success": "#22c55e"
+  },
+  "typography": {
+    "uiFont": "Inter",
+    "monoFont": "JetBrainsMono Nerd Font Mono",
+    "baseSize": 13,
+    "monoSize": 13
+  },
+  "metrics": {
+    "radiusSmall": 8,
+    "radiusMedium": 14,
+    "radiusLarge": 24,
+    "radiusPill": 999,
+    "spacing": 10,
+    "padding": 14,
+    "borderWidth": 2,
+    "gapsIn": 5,
+    "gapsOut": 14
+  },
+  "animation": {
+    "bounce": 0.35,
+    "spring": 4.2,
+    "damping": 0.72,
+    "durationFast": 140,
+    "durationMed": 220
+  },
+  "gtk": {
+    "theme": "Adwaita-dark",
+    "iconTheme": "Tokyonight-Moon",
+    "cursorTheme": "catppuccin-mocha-dark-cursors",
+    "cursorSize": 28
+  },
+  "terminal": {
+    "background": "#0a0b0d",
+    "foreground": "#f3f4f6",
+    "selectionBg": "#2d323e",
+    "selectionFg": "#f3f4f6",
+    "cursor": "#e5e7eb",
+    "cursorText": "#0a0b0d",
+    "url": "#9ca3af",
+    "ansi": [
+      "#121418",
+      "#ef4444",
+      "#22c55e",
+      "#f59e0b",
+      "#94a3b8",
+      "#a78bfa",
+      "#38bdf8",
+      "#d1d5db",
+      "#4b5563",
+      "#f87171",
+      "#4ade80",
+      "#fbbf24",
+      "#cbd5e1",
+      "#c4b5fd",
+      "#7dd3fc",
+      "#ffffff"
+    ]
+  }
+}

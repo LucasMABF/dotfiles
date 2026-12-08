@@ -28,6 +28,6 @@ case "$selected" in
     "$reboot")    systemctl reboot ;;
     "$lock")      hyprlock ;;
     "$suspend")   systemctl suspend ;;
-    "$logout")    hyprctl dispatch exit ;;
+    "$logout")    hyprctl dispatch 'hl.dsp.exit()' ;;
     "$cancel"|*)  exit 0 ;;
 esac

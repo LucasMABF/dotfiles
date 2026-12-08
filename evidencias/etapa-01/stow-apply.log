@@ -1,0 +1,558 @@
+==> [stow-apply] REPO=/home/dan/arch_dotfiles
+==> [stow-apply] STOW_DIR=/home/dan/arch_dotfiles/stow
+==> [stow-apply] TARGET=/home/dan
+==> [stow-apply] PACOTES=hypr quickshell kitty rofi zsh fontconfig xcompose fastfetch nvim user-services scripts
+==> Fase 1: Simulação detalhada (--no-folding --simulate --verbose)
+--- Simulando pacote: hypr ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: hypr ...
+Planning stow of package hypr...
+    level of .config is 0
+    level of .config/hypr is 1
+    level of .config/hypr/.luarc.json is 2
+LINK: .config/hypr/.luarc.json => ../../arch_dotfiles/stow/hypr/.config/hypr/.luarc.json
+    level of .config/hypr/hypridle.conf is 2
+LINK: .config/hypr/hypridle.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/hypridle.conf
+    level of .config/hypr/hyprland.conf is 2
+LINK: .config/hypr/hyprland.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/hyprland.conf
+    level of .config/hypr/hyprland.lua is 2
+LINK: .config/hypr/hyprland.lua => ../../arch_dotfiles/stow/hypr/.config/hypr/hyprland.lua
+    level of .config/hypr/hyprlock.conf is 2
+LINK: .config/hypr/hyprlock.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/hyprlock.conf
+    level of .config/hypr/hyprlock_background.conf is 2
+LINK: .config/hypr/hyprlock_background.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/hyprlock_background.conf
+    level of .config/hypr/hyprlock_init.conf is 2
+LINK: .config/hypr/hyprlock_init.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/hyprlock_init.conf
+    level of .config/hypr/keybinds.conf is 2
+LINK: .config/hypr/keybinds.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/keybinds.conf
+    level of .config/hypr/keybinds.lua is 2
+LINK: .config/hypr/keybinds.lua => ../../arch_dotfiles/stow/hypr/.config/hypr/keybinds.lua
+    level of .config/hypr/theme.lua is 2
+LINK: .config/hypr/theme.lua => ../../arch_dotfiles/stow/hypr/.config/hypr/theme.lua
+    level of .config/uwsm is 1
+    level of .config/uwsm/env is 2
+LINK: .config/uwsm/env => ../../arch_dotfiles/stow/hypr/.config/uwsm/env
+    level of .config/uwsm/env-theme is 2
+LINK: .config/uwsm/env-theme => ../../arch_dotfiles/stow/hypr/.config/uwsm/env-theme
+Planning stow of package hypr... done
+WARNING: in simulation mode so not modifying filesystem.
+--- Simulando pacote: quickshell ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: quickshell ...
+Planning stow of package quickshell...
+    level of .config is 0
+    level of .config/quickshell is 1
+MKDIR: .config/quickshell
+    level of .config/quickshell/SettingsApp.qml is 2
+LINK: .config/quickshell/SettingsApp.qml => ../../arch_dotfiles/stow/quickshell/.config/quickshell/SettingsApp.qml
+    level of .config/quickshell/assets is 2
+MKDIR: .config/quickshell/assets
+    level of .config/quickshell/assets/antigravity.png is 3
+LINK: .config/quickshell/assets/antigravity.png => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/assets/antigravity.png
+    level of .config/quickshell/assets/nautilus.svg is 3
+LINK: .config/quickshell/assets/nautilus.svg => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/assets/nautilus.svg
+    level of .config/quickshell/assets/pacman-waka.wav is 3
+LINK: .config/quickshell/assets/pacman-waka.wav => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/assets/pacman-waka.wav
+    level of .config/quickshell/assets/wifi.png is 3
+LINK: .config/quickshell/assets/wifi.png => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/assets/wifi.png
+    level of .config/quickshell/components is 2
+MKDIR: .config/quickshell/components
+    level of .config/quickshell/components/AppDock.qml is 3
+LINK: .config/quickshell/components/AppDock.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/AppDock.qml
+    level of .config/quickshell/components/CalendarView.qml is 3
+LINK: .config/quickshell/components/CalendarView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/CalendarView.qml
+    level of .config/quickshell/components/ControlCenterView.qml is 3
+LINK: .config/quickshell/components/ControlCenterView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/ControlCenterView.qml
+    level of .config/quickshell/components/DownloadsFanView.qml is 3
+LINK: .config/quickshell/components/DownloadsFanView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/DownloadsFanView.qml
+    level of .config/quickshell/components/DynamicIsland.qml is 3
+LINK: .config/quickshell/components/DynamicIsland.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/DynamicIsland.qml
+    level of .config/quickshell/components/ExpandedView.qml is 3
+LINK: .config/quickshell/components/ExpandedView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/ExpandedView.qml
+    level of .config/quickshell/components/LauncherRailView.qml is 3
+LINK: .config/quickshell/components/LauncherRailView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/LauncherRailView.qml
+    level of .config/quickshell/components/MacMenuBar.qml is 3
+LINK: .config/quickshell/components/MacMenuBar.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/MacMenuBar.qml
+    level of .config/quickshell/components/MissionControlView.qml is 3
+LINK: .config/quickshell/components/MissionControlView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/MissionControlView.qml
+    level of .config/quickshell/components/NotificationToasts.qml is 3
+LINK: .config/quickshell/components/NotificationToasts.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/NotificationToasts.qml
+    level of .config/quickshell/components/OsdOverlay.qml is 3
+LINK: .config/quickshell/components/OsdOverlay.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/OsdOverlay.qml
+    level of .config/quickshell/components/SettingsView.qml is 3
+LINK: .config/quickshell/components/SettingsView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/SettingsView.qml
+    level of .config/quickshell/services is 2
+MKDIR: .config/quickshell/services
+    level of .config/quickshell/services/AudioService.qml is 3
+LINK: .config/quickshell/services/AudioService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/AudioService.qml
+    level of .config/quickshell/services/BrightnessService.qml is 3
+LINK: .config/quickshell/services/BrightnessService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/BrightnessService.qml
+    level of .config/quickshell/services/CatalogService.qml is 3
+LINK: .config/quickshell/services/CatalogService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/CatalogService.qml
+    level of .config/quickshell/services/CavaService.qml is 3
+LINK: .config/quickshell/services/CavaService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/CavaService.qml
+    level of .config/quickshell/services/DownloadsService.qml is 3
+LINK: .config/quickshell/services/DownloadsService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/DownloadsService.qml
+    level of .config/quickshell/services/MediaService.qml is 3
+LINK: .config/quickshell/services/MediaService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/MediaService.qml
+    level of .config/quickshell/services/NetworkBluetoothService.qml is 3
+LINK: .config/quickshell/services/NetworkBluetoothService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/NetworkBluetoothService.qml
+    level of .config/quickshell/services/NotificationService.qml is 3
+LINK: .config/quickshell/services/NotificationService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/NotificationService.qml
+    level of .config/quickshell/services/PowerBatteryService.qml is 3
+LINK: .config/quickshell/services/PowerBatteryService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/PowerBatteryService.qml
+    level of .config/quickshell/services/cava.conf is 3
+LINK: .config/quickshell/services/cava.conf => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/cava.conf
+    level of .config/quickshell/services/qmldir is 3
+LINK: .config/quickshell/services/qmldir => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/qmldir
+    level of .config/quickshell/shell.qml is 2
+LINK: .config/quickshell/shell.qml => ../../arch_dotfiles/stow/quickshell/.config/quickshell/shell.qml
+    level of .config/quickshell/state is 2
+MKDIR: .config/quickshell/state
+    level of .config/quickshell/state/ShellState.qml is 3
+LINK: .config/quickshell/state/ShellState.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/state/ShellState.qml
+    level of .config/quickshell/state/qmldir is 3
+LINK: .config/quickshell/state/qmldir => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/state/qmldir
+    level of .config/quickshell/theme is 2
+MKDIR: .config/quickshell/theme
+    level of .config/quickshell/theme/ThemeService.qml is 3
+LINK: .config/quickshell/theme/ThemeService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/theme/ThemeService.qml
+    level of .config/quickshell/theme/qmldir is 3
+LINK: .config/quickshell/theme/qmldir => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/theme/qmldir
+Planning stow of package quickshell... done
+WARNING: in simulation mode so not modifying filesystem.
+--- Simulando pacote: kitty ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: kitty ...
+Planning stow of package kitty...
+    level of .config is 0
+    level of .config/kitty is 1
+    level of .config/kitty/kitty.conf is 2
+LINK: .config/kitty/kitty.conf => ../../arch_dotfiles/stow/kitty/.config/kitty/kitty.conf
+Planning stow of package kitty... done
+WARNING: in simulation mode so not modifying filesystem.
+--- Simulando pacote: rofi ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: rofi ...
+Planning stow of package rofi...
+    level of .config is 0
+    level of .config/rofi is 1
+    level of .config/rofi/config.rasi is 2
+LINK: .config/rofi/config.rasi => ../../arch_dotfiles/stow/rofi/.config/rofi/config.rasi
+    level of .config/rofi/distro.rasi is 2
+LINK: .config/rofi/distro.rasi => ../../arch_dotfiles/stow/rofi/.config/rofi/distro.rasi
+Planning stow of package rofi... done
+WARNING: in simulation mode so not modifying filesystem.
+--- Simulando pacote: zsh ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: zsh ...
+Planning stow of package zsh...
+    level of .zshrc is 0
+LINK: .zshrc => arch_dotfiles/stow/zsh/.zshrc
+Planning stow of package zsh... done
+WARNING: in simulation mode so not modifying filesystem.
+--- Simulando pacote: fontconfig ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: fontconfig ...
+Planning stow of package fontconfig...
+    level of .config is 0
+    level of .config/fontconfig is 1
+    level of .config/fontconfig/fonts.conf is 2
+LINK: .config/fontconfig/fonts.conf => ../../arch_dotfiles/stow/fontconfig/.config/fontconfig/fonts.conf
+Planning stow of package fontconfig... done
+WARNING: in simulation mode so not modifying filesystem.
+--- Simulando pacote: xcompose ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: xcompose ...
+Planning stow of package xcompose...
+    level of .XCompose is 0
+LINK: .XCompose => arch_dotfiles/stow/xcompose/.XCompose
+    level of .config is 0
+    level of .config/XCompose is 1
+LINK: .config/XCompose => ../arch_dotfiles/stow/xcompose/.config/XCompose
+Planning stow of package xcompose... done
+WARNING: in simulation mode so not modifying filesystem.
+--- Simulando pacote: fastfetch ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: fastfetch ...
+Planning stow of package fastfetch...
+    level of .config is 0
+    level of .config/fastfetch is 1
+    level of .config/fastfetch/config.jsonc is 2
+LINK: .config/fastfetch/config.jsonc => ../../arch_dotfiles/stow/fastfetch/.config/fastfetch/config.jsonc
+Planning stow of package fastfetch... done
+WARNING: in simulation mode so not modifying filesystem.
+--- Simulando pacote: nvim ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: nvim ...
+Planning stow of package nvim...
+    level of .config is 0
+    level of .config/nvim is 1
+    level of .config/nvim/.stylua.toml is 2
+LINK: .config/nvim/.stylua.toml => ../../arch_dotfiles/stow/nvim/.config/nvim/.stylua.toml
+    level of .config/nvim/init.lua is 2
+LINK: .config/nvim/init.lua => ../../arch_dotfiles/stow/nvim/.config/nvim/init.lua
+    level of .config/nvim/lazy-lock.json is 2
+LINK: .config/nvim/lazy-lock.json => ../../arch_dotfiles/stow/nvim/.config/nvim/lazy-lock.json
+    level of .config/nvim/lua is 2
+    level of .config/nvim/lua/autocmds.lua is 3
+LINK: .config/nvim/lua/autocmds.lua => ../../../arch_dotfiles/stow/nvim/.config/nvim/lua/autocmds.lua
+    level of .config/nvim/lua/chadrc.lua is 3
+LINK: .config/nvim/lua/chadrc.lua => ../../../arch_dotfiles/stow/nvim/.config/nvim/lua/chadrc.lua
+    level of .config/nvim/lua/configs is 3
+MKDIR: .config/nvim/lua/configs
+    level of .config/nvim/lua/configs/conform.lua is 4
+LINK: .config/nvim/lua/configs/conform.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/conform.lua
+    level of .config/nvim/lua/configs/copilot-chat.lua is 4
+LINK: .config/nvim/lua/configs/copilot-chat.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/copilot-chat.lua
+    level of .config/nvim/lua/configs/lazy.lua is 4
+LINK: .config/nvim/lua/configs/lazy.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/lazy.lua
+    level of .config/nvim/lua/configs/lspconfig.lua is 4
+LINK: .config/nvim/lua/configs/lspconfig.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/lspconfig.lua
+    level of .config/nvim/lua/configs/nvimtree.lua is 4
+LINK: .config/nvim/lua/configs/nvimtree.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/nvimtree.lua
+    level of .config/nvim/lua/configs/telescope.lua is 4
+LINK: .config/nvim/lua/configs/telescope.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/telescope.lua
+    level of .config/nvim/lua/mappings.lua is 3
+LINK: .config/nvim/lua/mappings.lua => ../../../arch_dotfiles/stow/nvim/.config/nvim/lua/mappings.lua
+    level of .config/nvim/lua/options.lua is 3
+LINK: .config/nvim/lua/options.lua => ../../../arch_dotfiles/stow/nvim/.config/nvim/lua/options.lua
+    level of .config/nvim/lua/plugins is 3
+MKDIR: .config/nvim/lua/plugins
+    level of .config/nvim/lua/plugins/init.lua is 4
+LINK: .config/nvim/lua/plugins/init.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/plugins/init.lua
+    level of .config/nvim/lua/snippets.lua is 3
+LINK: .config/nvim/lua/snippets.lua => ../../../arch_dotfiles/stow/nvim/.config/nvim/lua/snippets.lua
+Planning stow of package nvim... done
+WARNING: in simulation mode so not modifying filesystem.
+--- Simulando pacote: user-services ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: user-services ...
+Planning stow of package user-services...
+    level of .config is 0
+    level of .config/systemd is 1
+    level of .config/systemd/user is 2
+    level of .config/systemd/user/hypr-touch-gestures.service is 3
+LINK: .config/systemd/user/hypr-touch-gestures.service => ../../../arch_dotfiles/stow/user-services/.config/systemd/user/hypr-touch-gestures.service
+    level of .config/systemd/user/openclaw-always-on.service is 3
+LINK: .config/systemd/user/openclaw-always-on.service => ../../../arch_dotfiles/stow/user-services/.config/systemd/user/openclaw-always-on.service
+    level of .config/systemd/user/sunshine-wake.service is 3
+LINK: .config/systemd/user/sunshine-wake.service => ../../../arch_dotfiles/stow/user-services/.config/systemd/user/sunshine-wake.service
+    level of .config/systemd/user/sunshine.service is 3
+LINK: .config/systemd/user/sunshine.service => ../../../arch_dotfiles/stow/user-services/.config/systemd/user/sunshine.service
+    level of .config/systemd/user/tailscaled-userspace.service is 3
+LINK: .config/systemd/user/tailscaled-userspace.service => ../../../arch_dotfiles/stow/user-services/.config/systemd/user/tailscaled-userspace.service
+Planning stow of package user-services... done
+WARNING: in simulation mode so not modifying filesystem.
+--- Simulando pacote: scripts ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: scripts ...
+Planning stow of package scripts...
+    level of .local is 0
+    level of .local/bin is 1
+    level of .local/bin/dynamite-settings is 2
+LINK: .local/bin/dynamite-settings => ../../arch_dotfiles/stow/scripts/.local/bin/dynamite-settings
+    level of .local/bin/notify-send is 2
+LINK: .local/bin/notify-send => ../../arch_dotfiles/stow/scripts/.local/bin/notify-send
+    level of .local/bin/tailscale is 2
+LINK: .local/bin/tailscale => ../../arch_dotfiles/stow/scripts/.local/bin/tailscale
+    level of .local/share is 1
+    level of .local/share/applications is 2
+    level of .local/share/applications/dynamite-settings.desktop is 3
+LINK: .local/share/applications/dynamite-settings.desktop => ../../../arch_dotfiles/stow/scripts/.local/share/applications/dynamite-settings.desktop
+Planning stow of package scripts... done
+WARNING: in simulation mode so not modifying filesystem.
+==> Fase 2: Aplicação real (--no-folding --verbose)
+--- Aplicando pacote: hypr ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: hypr ...
+Planning stow of package hypr...
+    level of .config is 0
+    level of .config/hypr is 1
+    level of .config/hypr/.luarc.json is 2
+LINK: .config/hypr/.luarc.json => ../../arch_dotfiles/stow/hypr/.config/hypr/.luarc.json
+    level of .config/hypr/hypridle.conf is 2
+LINK: .config/hypr/hypridle.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/hypridle.conf
+    level of .config/hypr/hyprland.conf is 2
+LINK: .config/hypr/hyprland.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/hyprland.conf
+    level of .config/hypr/hyprland.lua is 2
+LINK: .config/hypr/hyprland.lua => ../../arch_dotfiles/stow/hypr/.config/hypr/hyprland.lua
+    level of .config/hypr/hyprlock.conf is 2
+LINK: .config/hypr/hyprlock.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/hyprlock.conf
+    level of .config/hypr/hyprlock_background.conf is 2
+LINK: .config/hypr/hyprlock_background.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/hyprlock_background.conf
+    level of .config/hypr/hyprlock_init.conf is 2
+LINK: .config/hypr/hyprlock_init.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/hyprlock_init.conf
+    level of .config/hypr/keybinds.conf is 2
+LINK: .config/hypr/keybinds.conf => ../../arch_dotfiles/stow/hypr/.config/hypr/keybinds.conf
+    level of .config/hypr/keybinds.lua is 2
+LINK: .config/hypr/keybinds.lua => ../../arch_dotfiles/stow/hypr/.config/hypr/keybinds.lua
+    level of .config/hypr/theme.lua is 2
+LINK: .config/hypr/theme.lua => ../../arch_dotfiles/stow/hypr/.config/hypr/theme.lua
+    level of .config/uwsm is 1
+    level of .config/uwsm/env is 2
+LINK: .config/uwsm/env => ../../arch_dotfiles/stow/hypr/.config/uwsm/env
+    level of .config/uwsm/env-theme is 2
+LINK: .config/uwsm/env-theme => ../../arch_dotfiles/stow/hypr/.config/uwsm/env-theme
+Planning stow of package hypr... done
+Processing tasks...
+Processing tasks... done
+--- Aplicando pacote: quickshell ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: quickshell ...
+Planning stow of package quickshell...
+    level of .config is 0
+    level of .config/quickshell is 1
+MKDIR: .config/quickshell
+    level of .config/quickshell/SettingsApp.qml is 2
+LINK: .config/quickshell/SettingsApp.qml => ../../arch_dotfiles/stow/quickshell/.config/quickshell/SettingsApp.qml
+    level of .config/quickshell/assets is 2
+MKDIR: .config/quickshell/assets
+    level of .config/quickshell/assets/antigravity.png is 3
+LINK: .config/quickshell/assets/antigravity.png => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/assets/antigravity.png
+    level of .config/quickshell/assets/nautilus.svg is 3
+LINK: .config/quickshell/assets/nautilus.svg => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/assets/nautilus.svg
+    level of .config/quickshell/assets/pacman-waka.wav is 3
+LINK: .config/quickshell/assets/pacman-waka.wav => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/assets/pacman-waka.wav
+    level of .config/quickshell/assets/wifi.png is 3
+LINK: .config/quickshell/assets/wifi.png => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/assets/wifi.png
+    level of .config/quickshell/components is 2
+MKDIR: .config/quickshell/components
+    level of .config/quickshell/components/AppDock.qml is 3
+LINK: .config/quickshell/components/AppDock.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/AppDock.qml
+    level of .config/quickshell/components/CalendarView.qml is 3
+LINK: .config/quickshell/components/CalendarView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/CalendarView.qml
+    level of .config/quickshell/components/ControlCenterView.qml is 3
+LINK: .config/quickshell/components/ControlCenterView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/ControlCenterView.qml
+    level of .config/quickshell/components/DownloadsFanView.qml is 3
+LINK: .config/quickshell/components/DownloadsFanView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/DownloadsFanView.qml
+    level of .config/quickshell/components/DynamicIsland.qml is 3
+LINK: .config/quickshell/components/DynamicIsland.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/DynamicIsland.qml
+    level of .config/quickshell/components/ExpandedView.qml is 3
+LINK: .config/quickshell/components/ExpandedView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/ExpandedView.qml
+    level of .config/quickshell/components/LauncherRailView.qml is 3
+LINK: .config/quickshell/components/LauncherRailView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/LauncherRailView.qml
+    level of .config/quickshell/components/MacMenuBar.qml is 3
+LINK: .config/quickshell/components/MacMenuBar.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/MacMenuBar.qml
+    level of .config/quickshell/components/MissionControlView.qml is 3
+LINK: .config/quickshell/components/MissionControlView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/MissionControlView.qml
+    level of .config/quickshell/components/NotificationToasts.qml is 3
+LINK: .config/quickshell/components/NotificationToasts.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/NotificationToasts.qml
+    level of .config/quickshell/components/OsdOverlay.qml is 3
+LINK: .config/quickshell/components/OsdOverlay.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/OsdOverlay.qml
+    level of .config/quickshell/components/SettingsView.qml is 3
+LINK: .config/quickshell/components/SettingsView.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/components/SettingsView.qml
+    level of .config/quickshell/services is 2
+MKDIR: .config/quickshell/services
+    level of .config/quickshell/services/AudioService.qml is 3
+LINK: .config/quickshell/services/AudioService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/AudioService.qml
+    level of .config/quickshell/services/BrightnessService.qml is 3
+LINK: .config/quickshell/services/BrightnessService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/BrightnessService.qml
+    level of .config/quickshell/services/CatalogService.qml is 3
+LINK: .config/quickshell/services/CatalogService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/CatalogService.qml
+    level of .config/quickshell/services/CavaService.qml is 3
+LINK: .config/quickshell/services/CavaService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/CavaService.qml
+    level of .config/quickshell/services/DownloadsService.qml is 3
+LINK: .config/quickshell/services/DownloadsService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/DownloadsService.qml
+    level of .config/quickshell/services/MediaService.qml is 3
+LINK: .config/quickshell/services/MediaService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/MediaService.qml
+    level of .config/quickshell/services/NetworkBluetoothService.qml is 3
+LINK: .config/quickshell/services/NetworkBluetoothService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/NetworkBluetoothService.qml
+    level of .config/quickshell/services/NotificationService.qml is 3
+LINK: .config/quickshell/services/NotificationService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/NotificationService.qml
+    level of .config/quickshell/services/PowerBatteryService.qml is 3
+LINK: .config/quickshell/services/PowerBatteryService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/PowerBatteryService.qml
+    level of .config/quickshell/services/cava.conf is 3
+LINK: .config/quickshell/services/cava.conf => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/cava.conf
+    level of .config/quickshell/services/qmldir is 3
+LINK: .config/quickshell/services/qmldir => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/services/qmldir
+    level of .config/quickshell/shell.qml is 2
+LINK: .config/quickshell/shell.qml => ../../arch_dotfiles/stow/quickshell/.config/quickshell/shell.qml
+    level of .config/quickshell/state is 2
+MKDIR: .config/quickshell/state
+    level of .config/quickshell/state/ShellState.qml is 3
+LINK: .config/quickshell/state/ShellState.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/state/ShellState.qml
+    level of .config/quickshell/state/qmldir is 3
+LINK: .config/quickshell/state/qmldir => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/state/qmldir
+    level of .config/quickshell/theme is 2
+MKDIR: .config/quickshell/theme
+    level of .config/quickshell/theme/ThemeService.qml is 3
+LINK: .config/quickshell/theme/ThemeService.qml => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/theme/ThemeService.qml
+    level of .config/quickshell/theme/qmldir is 3
+LINK: .config/quickshell/theme/qmldir => ../../../arch_dotfiles/stow/quickshell/.config/quickshell/theme/qmldir
+Planning stow of package quickshell... done
+Processing tasks...
+Processing tasks... done
+--- Aplicando pacote: kitty ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: kitty ...
+Planning stow of package kitty...
+    level of .config is 0
+    level of .config/kitty is 1
+    level of .config/kitty/kitty.conf is 2
+LINK: .config/kitty/kitty.conf => ../../arch_dotfiles/stow/kitty/.config/kitty/kitty.conf
+Planning stow of package kitty... done
+Processing tasks...
+Processing tasks... done
+--- Aplicando pacote: rofi ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: rofi ...
+Planning stow of package rofi...
+    level of .config is 0
+    level of .config/rofi is 1
+    level of .config/rofi/config.rasi is 2
+LINK: .config/rofi/config.rasi => ../../arch_dotfiles/stow/rofi/.config/rofi/config.rasi
+    level of .config/rofi/distro.rasi is 2
+LINK: .config/rofi/distro.rasi => ../../arch_dotfiles/stow/rofi/.config/rofi/distro.rasi
+Planning stow of package rofi... done
+Processing tasks...
+Processing tasks... done
+--- Aplicando pacote: zsh ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: zsh ...
+Planning stow of package zsh...
+    level of .zshrc is 0
+LINK: .zshrc => arch_dotfiles/stow/zsh/.zshrc
+Planning stow of package zsh... done
+Processing tasks...
+Processing tasks... done
+--- Aplicando pacote: fontconfig ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: fontconfig ...
+Planning stow of package fontconfig...
+    level of .config is 0
+    level of .config/fontconfig is 1
+    level of .config/fontconfig/fonts.conf is 2
+LINK: .config/fontconfig/fonts.conf => ../../arch_dotfiles/stow/fontconfig/.config/fontconfig/fonts.conf
+Planning stow of package fontconfig... done
+Processing tasks...
+Processing tasks... done
+--- Aplicando pacote: xcompose ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: xcompose ...
+Planning stow of package xcompose...
+    level of .XCompose is 0
+LINK: .XCompose => arch_dotfiles/stow/xcompose/.XCompose
+    level of .config is 0
+    level of .config/XCompose is 1
+LINK: .config/XCompose => ../arch_dotfiles/stow/xcompose/.config/XCompose
+Planning stow of package xcompose... done
+Processing tasks...
+Processing tasks... done
+--- Aplicando pacote: fastfetch ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: fastfetch ...
+Planning stow of package fastfetch...
+    level of .config is 0
+    level of .config/fastfetch is 1
+    level of .config/fastfetch/config.jsonc is 2
+LINK: .config/fastfetch/config.jsonc => ../../arch_dotfiles/stow/fastfetch/.config/fastfetch/config.jsonc
+Planning stow of package fastfetch... done
+Processing tasks...
+Processing tasks... done
+--- Aplicando pacote: nvim ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: nvim ...
+Planning stow of package nvim...
+    level of .config is 0
+    level of .config/nvim is 1
+    level of .config/nvim/.stylua.toml is 2
+LINK: .config/nvim/.stylua.toml => ../../arch_dotfiles/stow/nvim/.config/nvim/.stylua.toml
+    level of .config/nvim/init.lua is 2
+LINK: .config/nvim/init.lua => ../../arch_dotfiles/stow/nvim/.config/nvim/init.lua
+    level of .config/nvim/lazy-lock.json is 2
+LINK: .config/nvim/lazy-lock.json => ../../arch_dotfiles/stow/nvim/.config/nvim/lazy-lock.json
+    level of .config/nvim/lua is 2
+    level of .config/nvim/lua/autocmds.lua is 3
+LINK: .config/nvim/lua/autocmds.lua => ../../../arch_dotfiles/stow/nvim/.config/nvim/lua/autocmds.lua
+    level of .config/nvim/lua/chadrc.lua is 3
+LINK: .config/nvim/lua/chadrc.lua => ../../../arch_dotfiles/stow/nvim/.config/nvim/lua/chadrc.lua
+    level of .config/nvim/lua/configs is 3
+MKDIR: .config/nvim/lua/configs
+    level of .config/nvim/lua/configs/conform.lua is 4
+LINK: .config/nvim/lua/configs/conform.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/conform.lua
+    level of .config/nvim/lua/configs/copilot-chat.lua is 4
+LINK: .config/nvim/lua/configs/copilot-chat.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/copilot-chat.lua
+    level of .config/nvim/lua/configs/lazy.lua is 4
+LINK: .config/nvim/lua/configs/lazy.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/lazy.lua
+    level of .config/nvim/lua/configs/lspconfig.lua is 4
+LINK: .config/nvim/lua/configs/lspconfig.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/lspconfig.lua
+    level of .config/nvim/lua/configs/nvimtree.lua is 4
+LINK: .config/nvim/lua/configs/nvimtree.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/nvimtree.lua
+    level of .config/nvim/lua/configs/telescope.lua is 4
+LINK: .config/nvim/lua/configs/telescope.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/configs/telescope.lua
+    level of .config/nvim/lua/mappings.lua is 3
+LINK: .config/nvim/lua/mappings.lua => ../../../arch_dotfiles/stow/nvim/.config/nvim/lua/mappings.lua
+    level of .config/nvim/lua/options.lua is 3
+LINK: .config/nvim/lua/options.lua => ../../../arch_dotfiles/stow/nvim/.config/nvim/lua/options.lua
+    level of .config/nvim/lua/plugins is 3
+MKDIR: .config/nvim/lua/plugins
+    level of .config/nvim/lua/plugins/init.lua is 4
+LINK: .config/nvim/lua/plugins/init.lua => ../../../../arch_dotfiles/stow/nvim/.config/nvim/lua/plugins/init.lua
+    level of .config/nvim/lua/snippets.lua is 3
+LINK: .config/nvim/lua/snippets.lua => ../../../arch_dotfiles/stow/nvim/.config/nvim/lua/snippets.lua
+Planning stow of package nvim... done
+Processing tasks...
+Processing tasks... done
+--- Aplicando pacote: user-services ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: user-services ...
+Planning stow of package user-services...
+    level of .config is 0
+    level of .config/systemd is 1
+    level of .config/systemd/user is 2
+    level of .config/systemd/user/hypr-touch-gestures.service is 3
+LINK: .config/systemd/user/hypr-touch-gestures.service => ../../../arch_dotfiles/stow/user-services/.config/systemd/user/hypr-touch-gestures.service
+    level of .config/systemd/user/openclaw-always-on.service is 3
+LINK: .config/systemd/user/openclaw-always-on.service => ../../../arch_dotfiles/stow/user-services/.config/systemd/user/openclaw-always-on.service
+    level of .config/systemd/user/sunshine-wake.service is 3
+LINK: .config/systemd/user/sunshine-wake.service => ../../../arch_dotfiles/stow/user-services/.config/systemd/user/sunshine-wake.service
+    level of .config/systemd/user/sunshine.service is 3
+LINK: .config/systemd/user/sunshine.service => ../../../arch_dotfiles/stow/user-services/.config/systemd/user/sunshine.service
+    level of .config/systemd/user/tailscaled-userspace.service is 3
+LINK: .config/systemd/user/tailscaled-userspace.service => ../../../arch_dotfiles/stow/user-services/.config/systemd/user/tailscaled-userspace.service
+Planning stow of package user-services... done
+Processing tasks...
+Processing tasks... done
+--- Aplicando pacote: scripts ---
+stow dir is /home/dan/arch_dotfiles/stow
+stow dir path relative to target /home/dan is arch_dotfiles/stow
+Planning stow of: scripts ...
+Planning stow of package scripts...
+    level of .local is 0
+    level of .local/bin is 1
+    level of .local/bin/dynamite-settings is 2
+LINK: .local/bin/dynamite-settings => ../../arch_dotfiles/stow/scripts/.local/bin/dynamite-settings
+    level of .local/bin/notify-send is 2
+LINK: .local/bin/notify-send => ../../arch_dotfiles/stow/scripts/.local/bin/notify-send
+    level of .local/bin/tailscale is 2
+LINK: .local/bin/tailscale => ../../arch_dotfiles/stow/scripts/.local/bin/tailscale
+    level of .local/share is 1
+    level of .local/share/applications is 2
+    level of .local/share/applications/dynamite-settings.desktop is 3
+LINK: .local/share/applications/dynamite-settings.desktop => ../../../arch_dotfiles/stow/scripts/.local/share/applications/dynamite-settings.desktop
+Planning stow of package scripts... done
+Processing tasks...
+Processing tasks... done
+==> Aplicação concluída com sucesso.

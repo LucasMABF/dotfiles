@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Name=Settings
+GenericName=System Settings
+Comment=Dynamite & Hyprland System Settings
+Exec=/home/dan/.local/bin/dynamite-settings
+Icon=preferences-system
+Terminal=false
+Type=Application
+Categories=Settings;System;

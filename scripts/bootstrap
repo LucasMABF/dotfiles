@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# bootstrap — Non-destructive initial setup for arch_dotfiles on Arch Linux.
+# Prepares runtime mutable directories, renders active Dynamite theme files,
+# simulates Stow, applies active Stow packages, and runs symlink audit.
+
+if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    echo "ERRO: Execute bootstrap como seu usuário normal, sem sudo." >&2
+    exit 1
+fi
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
+STATE_HOME="${XDG_STATE_HOME:-${HOME}/.local/state}"
+
+echo "==> [bootstrap] Preparando diretórios mutáveis em ${STATE_HOME}/dynamite/current"
+mkdir -p "${STATE_HOME}/dynamite/current" "${HOME}/.config" "${HOME}/.local/bin" "${HOME}/.local/share/applications"
+
+if ! command -v stow >/dev/null 2>&1; then
+    echo "ERRO: GNU Stow não está instalado. Instale com: sudo pacman -S --needed stow" >&2
+    exit 1
+fi
+
+echo "==> [bootstrap] Garantindo arquivos gerados da paleta ativa"
+"${SCRIPT_DIR}/dynamite-ctl" sync-themes
+
+echo "==> [bootstrap] Simulando e aplicando pacotes GNU Stow ativos"
+"${SCRIPT_DIR}/stow-apply"
+
+echo "==> [bootstrap] Executando auditoria de links simbólicos"
+"${SCRIPT_DIR}/audit-symlinks"
+
+echo "==> [bootstrap] Concluído com sucesso."

@@ -1,0 +1,158 @@
+{
+  "themes": [
+    {
+      "id": "sapphire",
+      "name": "Sapphire",
+      "subtitle": "Escura com destaque azul",
+      "defaultWallpaper": "city.png",
+      "colors": {
+        "bg": "#080a10",
+        "surface": "#101420",
+        "surfaceAlt": "#171d2e",
+        "surfaceHover": "#20283e",
+        "border": "#28334e",
+        "text": "#eef2ff",
+        "textSecondary": "#8e9ab8",
+        "accent": "#3b82f6",
+        "accentSecondary": "#60a5fa",
+        "accentMuted": "#1b3264",
+        "accentText": "#f8fafc",
+        "error": "#f87171",
+        "warning": "#fbbf24",
+        "success": "#34d399"
+      }
+    },
+    {
+      "id": "emerald",
+      "name": "Emerald",
+      "subtitle": "Escura com destaque verde",
+      "defaultWallpaper": "gas_station.png",
+      "colors": {
+        "bg": "#080c0a",
+        "surface": "#0f1714",
+        "surfaceAlt": "#16221d",
+        "surfaceHover": "#1e2e27",
+        "border": "#253a31",
+        "text": "#ecfdf5",
+        "textSecondary": "#8da89c",
+        "accent": "#10b981",
+        "accentSecondary": "#34d399",
+        "accentMuted": "#0c3b2c",
+        "accentText": "#06120e",
+        "error": "#f43f5e",
+        "warning": "#f59e0b",
+        "success": "#34d399"
+      }
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "subtitle": "Neutra escura minimalista",
+      "defaultWallpaper": "mojave.png",
+      "colors": {
+        "bg": "#0a0b0d",
+        "surface": "#121418",
+        "surfaceAlt": "#1a1d24",
+        "surfaceHover": "#242832",
+        "border": "#2b303c",
+        "text": "#f3f4f6",
+        "textSecondary": "#9ca3af",
+        "accent": "#e5e7eb",
+        "accentSecondary": "#9ca3af",
+        "accentMuted": "#2d323e",
+        "accentText": "#0a0b0d",
+        "error": "#ef4444",
+        "warning": "#f59e0b",
+        "success": "#22c55e"
+      }
+    },
+    {
+      "id": "tokyo_night",
+      "name": "Tokyo Night",
+      "subtitle": "Noturna clássica azul e violeta",
+      "defaultWallpaper": "lofi_cafe.jpg",
+      "colors": {
+        "bg": "#15161e",
+        "surface": "#1a1b26",
+        "surfaceAlt": "#24283b",
+        "surfaceHover": "#292e42",
+        "border": "#414868",
+        "text": "#c0caf5",
+        "textSecondary": "#9aa5ce",
+        "accent": "#7aa2f7",
+        "accentSecondary": "#bb9af7",
+        "accentMuted": "#283457",
+        "accentText": "#15161e",
+        "error": "#f7768e",
+        "warning": "#e0af68",
+        "success": "#9ece6a"
+      }
+    },
+    {
+      "id": "cyber_nord",
+      "name": "Cyber Nord",
+      "subtitle": "Escura profunda com ciano neon",
+      "defaultWallpaper": "city.png",
+      "colors": {
+        "bg": "#0c1117",
+        "surface": "#121922",
+        "surfaceAlt": "#1a2330",
+        "surfaceHover": "#233042",
+        "border": "#324359",
+        "text": "#e2e2e2",
+        "textSecondary": "#9aa4b2",
+        "accent": "#25c6e8",
+        "accentSecondary": "#00d6ff",
+        "accentMuted": "#123847",
+        "accentText": "#081014",
+        "error": "#e06c75",
+        "warning": "#ffd580",
+        "success": "#98c379"
+      }
+    },
+    {
+      "id": "catppuccin_sapphire",
+      "name": "Catppuccin Sapphire",
+      "subtitle": "Mocha pastel com safira e menta",
+      "defaultWallpaper": "astronaut.png",
+      "colors": {
+        "bg": "#181825",
+        "surface": "#1e1e2e",
+        "surfaceAlt": "#313244",
+        "surfaceHover": "#45475a",
+        "border": "#585b70",
+        "text": "#cdd6f4",
+        "textSecondary": "#a6adc8",
+        "accent": "#74c7ec",
+        "accentSecondary": "#94e2d5",
+        "accentMuted": "#233b4d",
+        "accentText": "#11111b",
+        "error": "#f38ba8",
+        "warning": "#f9e2af",
+        "success": "#a6e3a1"
+      }
+    },
+    {
+      "id": "nord",
+      "name": "Nord",
+      "subtitle": "Ártica suave Frost e Aurora",
+      "defaultWallpaper": "mojave.png",
+      "colors": {
+        "bg": "#242933",
+        "surface": "#2e3440",
+        "surfaceAlt": "#3b4252",
+        "surfaceHover": "#434c5e",
+        "border": "#4c566a",
+        "text": "#eceff4",
+        "textSecondary": "#d8dee9",
+        "accent": "#88c0d0",
+        "accentSecondary": "#81a1c1",
+        "accentMuted": "#344958",
+        "accentText": "#242933",
+        "error": "#bf616a",
+        "warning": "#ebcb8b",
+        "success": "#a3be8c"
+      }
+    }
+  ]
+}

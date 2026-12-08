@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# stow-apply — Apply active GNU Stow packages safely with --no-folding
+# Never run as root; always simulates before applying unless --simulate only.
+
+if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    echo "ERRO: Execute stow-apply como o usuário dono dos dotfiles, sem sudo." >&2
+    exit 1
+fi
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
+STOW_DIR="${REPO}/stow"
+MANIFEST="${REPO}/manifests/packages.txt"
+TARGET="${HOME}"
+SIMULATE_ONLY=0
+RESTOW=0
+PACKAGES=()
+
+usage() {
+    cat <<EOF
+Uso: $(basename "$0") [OPÇÕES] [PACOTE...]
+
+Opções:
+  --simulate        Executa apenas em modo de simulação (--simulate --verbose)
+  --restow          Reaplica pacotes existentes (--restow --no-folding --verbose)
+  --target DIR      Define diretório de destino explícito (padrão: \$HOME)
+  -h, --help        Mostra esta ajuda
+
+Se nenhum PACOTE for informado, aplica apenas a lista explícita em manifests/packages.txt.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --simulate)
+            SIMULATE_ONLY=1
+            shift
+            ;;
+        --restow)
+            RESTOW=1
+            shift
+            ;;
+        --target)
+            TARGET="$(cd -- "$2" && pwd -P)"
+            shift 2
+            ;;
+        --target=*)
+            TARGET="$(cd -- "${1#*=}" && pwd -P)"
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        -*)
+            echo "Opção desconhecida: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+        *)
+            PACKAGES+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [[ "${TARGET}" == "${HOME}" && -n "${XDG_CONFIG_HOME:-}" && "${XDG_CONFIG_HOME}" != "${HOME}/.config" ]]; then
+    echo "ERRO: XDG_CONFIG_HOME personalizado detectado (${XDG_CONFIG_HOME}). Adapte os destinos antes de aplicar no HOME padrão." >&2
+    exit 1
+fi
+
+if [[ -f "${HOME}/.stowrc" || -f "${STOW_DIR}/.stow-local-ignore" ]]; then
+    echo "AVISO: Configuração .stowrc ou .stow-local-ignore detectada; verifique regras de ignore." >&2
+fi
+
+if [[ ${#PACKAGES[@]} -eq 0 ]]; then
+    if [[ ! -f "${MANIFEST}" ]]; then
+        echo "ERRO: Manifesto de pacotes não encontrado em ${MANIFEST}" >&2
+        exit 1
+    fi
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        pkg="${line%%#*}"
+        pkg="${pkg// /}"
+        [[ -n "$pkg" ]] && PACKAGES+=("$pkg")
+    done < "${MANIFEST}"
+fi
+
+if [[ ${#PACKAGES[@]} -eq 0 ]]; then
+    echo "ERRO: Nenhum pacote ativo selecionado." >&2
+    exit 1
+fi
+
+for pkg in "${PACKAGES[@]}"; do
+    if [[ ! -d "${STOW_DIR}/${pkg}" ]]; then
+        echo "ERRO: Pacote Stow '${pkg}' não existe em ${STOW_DIR}/${pkg}" >&2
+        exit 1
+    fi
+done
+
+echo "==> [stow-apply] REPO=${REPO}"
+echo "==> [stow-apply] STOW_DIR=${STOW_DIR}"
+echo "==> [stow-apply] TARGET=${TARGET}"
+echo "==> [stow-apply] PACOTES=${PACKAGES[*]}"
+
+MODE_FLAG=()
+if [[ "${RESTOW}" -eq 1 ]]; then
+    MODE_FLAG+=(--restow)
+fi
+
+echo "==> Fase 1: Simulação detalhada (--no-folding --simulate --verbose)"
+for pkg in "${PACKAGES[@]}"; do
+    echo "--- Simulando pacote: ${pkg} ---"
+    stow --dir="${STOW_DIR}" --target="${TARGET}" --no-folding "${MODE_FLAG[@]}" --simulate --verbose=2 "${pkg}"
+done
+
+if [[ "${SIMULATE_ONLY}" -eq 1 ]]; then
+    echo "==> Simulação concluída sem conflitos."
+    exit 0
+fi
+
+echo "==> Fase 2: Aplicação real (--no-folding --verbose)"
+for pkg in "${PACKAGES[@]}"; do
+    echo "--- Aplicando pacote: ${pkg} ---"
+    stow --dir="${STOW_DIR}" --target="${TARGET}" --no-folding "${MODE_FLAG[@]}" --verbose=2 "${pkg}"
+done
+
+echo "==> Aplicação concluída com sucesso."

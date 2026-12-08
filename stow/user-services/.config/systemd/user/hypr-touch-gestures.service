@@ -1,0 +1,13 @@
+[Unit]
+Description=Dynamite ELAN Touchscreen Multi-Touch & Edge Gesture Daemon
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/dan/dotfiles/scripts/hypr-touch-gestures.py
+Restart=always
+RestartSec=2
+MemoryMax=48M
+
+[Install]
+WantedBy=default.target

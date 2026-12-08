@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# stow-remove — Remove symlinks of GNU Stow packages cleanly without deleting user data
+
+if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    echo "ERRO: Execute stow-remove como o usuário dono dos dotfiles, sem sudo." >&2
+    exit 1
+fi
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO="$(cd -- "${SCRIPT_DIR}/.." && pwd -P)"
+STOW_DIR="${REPO}/stow"
+MANIFEST="${REPO}/manifests/packages.txt"
+TARGET="${HOME}"
+SIMULATE_ONLY=0
+PACKAGES=()
+
+usage() {
+    cat <<EOF
+Uso: $(basename "$0") [OPÇÕES] [PACOTE...]
+
+Opções:
+  --simulate        Executa apenas em modo de simulação (--delete --simulate --verbose)
+  --target DIR      Define diretório de destino explícito (padrão: \$HOME)
+  -h, --help        Mostra esta ajuda
+
+Se nenhum PACOTE for informado, remove os links de todos os pacotes ativos em manifests/packages.txt.
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --simulate)
+            SIMULATE_ONLY=1
+            shift
+            ;;
+        --target)
+            TARGET="$(cd -- "$2" && pwd -P)"
+            shift 2
+            ;;
+        --target=*)
+            TARGET="$(cd -- "${1#*=}" && pwd -P)"
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        -*)
+            echo "Opção desconhecida: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+        *)
+            PACKAGES+=("$1")
+            shift
+            ;;
+    esac
+done
+
+if [[ ${#PACKAGES[@]} -eq 0 ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        pkg="${line%%#*}"
+        pkg="${pkg// /}"
+        [[ -n "$pkg" ]] && PACKAGES+=("$pkg")
+    done < "${MANIFEST}"
+fi
+
+SIM_FLAG=()
+if [[ "${SIMULATE_ONLY}" -eq 1 ]]; then
+    SIM_FLAG+=(--simulate)
+fi
+
+echo "==> [stow-remove] STOW_DIR=${STOW_DIR} TARGET=${TARGET} PACOTES=${PACKAGES[*]}"
+for pkg in "${PACKAGES[@]}"; do
+    echo "--- Removendo links do pacote: ${pkg} ---"
+    stow --dir="${STOW_DIR}" --target="${TARGET}" --no-folding --delete "${SIM_FLAG[@]}" --verbose=2 "${pkg}"
+done
+
+echo "==> Remoção concluída com sucesso."
